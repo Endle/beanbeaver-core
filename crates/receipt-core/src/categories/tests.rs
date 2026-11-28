@@ -81,6 +81,13 @@ fn public_classifier_categorizes_real_receipt_items() {
         ("COORS LIGHT 6 PK HQ", "Expenses:Food:AlcoholicBeverage"),
         ("MEAGHERS TRIPLE SEC", "Expenses:Food:AlcoholicBeverage"),
         ("BABY DUCK", "Expenses:Food:AlcoholicBeverage"),
+        // A cocktail named after its flavour: DILL (inside DILLON'S) and a
+        // fuzzy NESPRESSO matched, MARTINI did not, and it booked as Vegetable.
+        (
+            "DILLON'S COLD BREW ESPRESSO MARTINI",
+            "Expenses:Food:AlcoholicBeverage",
+        ),
+        ("MARTINI ASTI", "Expenses:Food:AlcoholicBeverage"),
         ("FROZEN DUCK", "Expenses:Food:Grocery:Frozen"),
         (
             "BBY - Frozen Snakehead Fi",
@@ -439,6 +446,15 @@ fn semantic_classification_yields_expected_key_and_tags() {
         assert_eq!(key(glass).as_deref(), Some("household/supply"));
     }
     assert_eq!(key("RED WINE").as_deref(), Some("alcohol/beverage"));
+    // MARTINI is exact-only: its fuzzy neighbours are food and soft drinks,
+    // and at the alcohol rule's priority a fuzzy hit would outrank them all.
+    for name in [
+        "MARTIN'S POTATO ROLLS",
+        "ST MARTIN CHEESE",
+        "MARTINELLI'S SPARKLING APPLE",
+    ] {
+        assert_ne!(key(name).as_deref(), Some("alcohol/beverage"), "{name}");
+    }
     for name in ["[S] Rice bowl 115x63mm", "[S] 40 Tayo bowl 140x67mm"] {
         assert_eq!(key(name).as_deref(), Some("household/supply"), "{name}");
     }

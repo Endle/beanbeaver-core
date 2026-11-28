@@ -811,6 +811,20 @@ priority = 1
 exact_only = true
 
 [[rules]]
+id = "martini_alcohol"
+# A martini is a cocktail, and ready-to-drink cans name the flavour first:
+# "DILLON'S COLD BREW ESPRESSO MARTINI" matched only priority-0 rules -- DILL
+# (vegetable) literally inside DILLON'S, and NESPRESSO (coffee) fuzzily -- and
+# booked as a Vegetable. "MARTINI ASTI", the sparkling wine, matched nothing.
+# Exact only: fuzzily, MARTINI reaches MARTIN'S (bread rolls), ST MARTIN
+# (cheese) and MARTINELLI'S (non-alcoholic cider), all at this priority.
+# "Martini/Cocktail Glass" stays glassware: COCKTAIL GLASS is longer.
+keywords = ["MARTINI"]
+tags = ["alcohol/beverage"]
+priority = 1
+exact_only = true
+
+[[rules]]
 id = "drinking_glassware"
 # Match the vessel explicitly; at the wine rule's priority, the longer
 # keyword wins the account without changing classification of actual wine.
