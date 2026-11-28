@@ -67,7 +67,17 @@
 #           the same as TPD's, so it matches as `\bTDR\b` and nothing else.
 #   MOCHI IC (ice cream, legacy_0011) is a truncation whose rule wins on
 #           priority 1, so it must never fuzz onto a line that merely says MOCHI.
-exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC"]
+#   PIXIAN  (seasoning, legacy_0074) is 郫县, the bean-paste county, and its rule
+#           sits at priority 110, above almost everything. Fuzzily it reached
+#           "Wei XIANG" in Bestco's "Fen Wei Xiang Changde Ric" (常德米粉, a rice
+#           noodle) and filed the noodle as Seasoning: PIXIAN's bigrams IX/XI/IA/AN
+#           are four of five inside "EIXIANG". XIANG and XIAN are everyday pinyin
+#           (香, 鲜, 湘), so the neighbourhood is most Chinese product names. The
+#           real paste prints the word in full ("QNF PIXIAN FERMENTED SOYBEAN S").
+#   MIXED NOO (staple, mixed_wide_noodle) is MIXED NOODLE cut to the column. Its
+#           bigrams are five of seven inside MIXED NUTS, which clears the 0.70
+#           bar, so it matches literally only.
+exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO"]
 
 # BRANDS — text that names the maker, blanked out before any keyword is matched.
 #
@@ -197,7 +207,16 @@ id = "legacy_0001"
 # matched and the line booked to FIXME. The same idiom as "INSTANT NOO".
 # Deliberately not bare "BONELESS", which would outrank FISH (4) on a boneless
 # fish fillet. Corpus: bestco_fresh 2026-11-13 $182.19.
-keywords = ["CHICKEN", "CHICKN", "FREE RANGE CHIC", "BEEF", "BEAF", "PORK", "BONELESS PO", "BACON", "SAUSAGE", "HAM", "TURKEY", "LAMB", "STEAK", "GROUND MEAT", "MEATBALL", "SALAMI", "PEPPERONI", "PROSCIUTTO", "ROTISSERIE", "DRUMSTICK", "MEAT", "BEEF BELLY", "BEEF BELLY ROLL", "ANGUS", "DUCK FEET", "DUCK LEG", "DUCK WING", "DUCK BREAST", "DUCK NECK", "BRISKET"]
+#
+# "SHANK" and "RWA" are the words that survive when the animal's name does not.
+# A faded Bestco print read as "*Baef Shank Hind Muscle" and "Fresh Young
+# Chiqken RWA": E->A and C->Q are not OCR confusion pairs, so neither BEEF nor
+# CHICKEN matched and both lines booked to FIXME. A shank is a cut of meat
+# whatever the animal, and RWA is Bestco's "raised without antibiotics" mark,
+# printed only on meat (it is also on "*Beef Belly Roll (Rwa)"). RWA is three
+# letters, so it matches as a whole word only. Corpus: bestco_fresh 2026-11-28
+# $92.19.
+keywords = ["CHICKEN", "CHICKN", "FREE RANGE CHIC", "BEEF", "BEAF", "PORK", "BONELESS PO", "BACON", "SAUSAGE", "HAM", "TURKEY", "LAMB", "STEAK", "GROUND MEAT", "MEATBALL", "SALAMI", "PEPPERONI", "PROSCIUTTO", "ROTISSERIE", "DRUMSTICK", "MEAT", "BEEF BELLY", "BEEF BELLY ROLL", "ANGUS", "DUCK FEET", "DUCK LEG", "DUCK WING", "DUCK BREAST", "DUCK NECK", "BRISKET", "SHANK", "RWA"]
 tags = ["grocery/meat"]
 priority = 0
 exact_only = false
@@ -229,10 +248,11 @@ id = "legacy_0003"
 # shrimp", which is false for a scallop (Foody Mart 2026-08-15: "BQ - Bay
 # Scallop Meat 60-" booked to Seafood:Shrimp).
 #
-# The remaining non-shrimp shellfish below (MUSSEL, CLAM, OYSTER, SQUID,
-# OCTOPUS, CALAMARI) have the same problem and were left alone on purpose,
-# scoped to what was reported. Today only "Squid Tent" (2026-08-07 foody_mart)
-# exercises one, and its fixture still asserts Seafood:Shrimp.
+# SQUID, OCTOPUS and CALAMARI went the same way, to `cephalopod_seafood`, once
+# a squid was reported (see that rule for why it also strips this one's tag).
+# The remaining non-shrimp shellfish below (MUSSEL, CLAM, OYSTER, LOBSTER,
+# CRAB) have the same problem and are left alone on purpose, scoped to what
+# was reported.
 #
 # "BLACK TIGER" is the variety name, and on Bestco's 25-column print it is all
 # that survives: "Raw Frozen Black Tiger Sh" never reaches SHRIMP. "BLACK TIE"
@@ -246,7 +266,7 @@ id = "legacy_0003"
 # White" (去头白虾) and Jin Lian's two-row "Pacific white" / "shrimp71/90". The
 # brand in front varies, so the variety is the keyword. Corpus: bestco_fresh
 # 2026-09-23 $84.02.
-keywords = ["SHRIMP", "PRAWN", "LOBSTER", "CRAB", "MUSSEL", "CLAM", "OYSTER", "SQUID", "OCTOPUS", "CALAMARI", "VANNAMEI", "BLACK TIGER", "BLACK TIE", "PACIFIC WHITE"]
+keywords = ["SHRIMP", "PRAWN", "LOBSTER", "CRAB", "MUSSEL", "CLAM", "OYSTER", "VANNAMEI", "BLACK TIGER", "BLACK TIE", "PACIFIC WHITE"]
 tags = ["grocery/seafood/shrimp"]
 priority = 0
 exact_only = false
@@ -261,6 +281,27 @@ id = "legacy_0005"
 # union and the displayed label, not "Meat".
 keywords = ["SEAFOOD", "FROZEN IMITAT", "IMITATION CRAB", "SCALLOP"]
 tags = ["grocery/seafood"]
+priority = 0
+exact_only = false
+
+[[rules]]
+id = "cephalopod_seafood"
+# Squid, octopus and cuttlefish are seafood, not shrimp. They used to sit in the
+# shrimp rule (legacy_0003), which filed Foody Mart's "Beat Quality - Squid
+# Tent" as Seafood:Shrimp.
+#
+# Moving the keywords was not enough on its own. BLACK TIE is a frozen-seafood
+# brand that is a shrimp keyword, because its shrimp lines are cut off before
+# the word SHRIMP. It also sells squid: Bestco's "*Black Tie Squid Carved"
+# (海太郎鱿花卷). There BLACK TIE (8) outranks SQUID (5) on `keyword_length`, and
+# its shrimp tag would stay the last tag, which is the label the app shows. So
+# a named cephalopod removes the shrimp path. A line that names one is not a
+# shrimp, whatever brand it carries. The truncated Black Tie shrimp lines never
+# name one, so they keep their shrimp tag. Corpus: bestco_fresh 2026-11-28
+# $92.19, foody_mart 2026-08-07.
+keywords = ["SQUID", "OCTOPUS", "CALAMARI", "CUTTLEFISH"]
+tags = ["grocery/seafood"]
+remove_tags = ["grocery/seafood/shrimp"]
 priority = 0
 exact_only = false
 
@@ -493,7 +534,12 @@ id = "legacy_0017"
 # (4) filed the bottle under Fruit. The 9-letter name wins on `keyword_length`
 # at equal priority. It goes with VINEGAR, which is already in this rule.
 # Corpus: asia_food_mart 2026-10-28 $124.78.
-keywords =["RICE", "PASTA", "NOODLE", "NOODLES", "DRIED NOOD", "SPAGHETTI", "MACARONI", "PENNE", "FLOUR", "SUGAR", "OIL", "OLIVE OIL", "CANOLA OIL", "VINEGAR", "OATMEAL", "OATS", "CEREAL", "QUINOA", "COUSCOUS", "BARLEY", "MILLET", "LENTIL", "LENTILS", "CHICKPEA", "BEAN", "BEANS", "BLACK BEAN", "KIDNEY BEAN", "PINTO BEAN", "INSTANT NOODLE", "INSTANT NOODLES", "INSTANT NOO", "LONGKOU", "VERMICELLI", "SWEET POTATO VERMICELLI", "RAMEN", "DANDAN", "CORN STARCH", "CORNSTARCH", "SHODOSHIMA", "SHISO & SEAFOOD", "SWEET POTATO NOODLE", "CHINKIANG"]
+#
+# "CHANGDE" is 常德米粉, Changde rice noodles, named for the city. Bestco prints
+# "Fen Wei Xiang Changde Ric" (粉唯湘常德牛肉风味粉): the 25-column cut leaves RICE
+# as "Ric", which OCR then read as "Rio", so the city is the only product word
+# left. Corpus: bestco_fresh 2026-11-28 $92.19.
+keywords =["RICE", "PASTA", "NOODLE", "NOODLES", "DRIED NOOD", "SPAGHETTI", "MACARONI", "PENNE", "FLOUR", "SUGAR", "OIL", "OLIVE OIL", "CANOLA OIL", "VINEGAR", "OATMEAL", "OATS", "CEREAL", "QUINOA", "COUSCOUS", "BARLEY", "MILLET", "LENTIL", "LENTILS", "CHICKPEA", "BEAN", "BEANS", "BLACK BEAN", "KIDNEY BEAN", "PINTO BEAN", "INSTANT NOODLE", "INSTANT NOODLES", "INSTANT NOO", "LONGKOU", "VERMICELLI", "SWEET POTATO VERMICELLI", "RAMEN", "DANDAN", "CORN STARCH", "CORNSTARCH", "SHODOSHIMA", "SHISO & SEAFOOD", "SWEET POTATO NOODLE", "CHINKIANG", "CHANGDE"]
 tags = ["grocery/staple"]
 priority = 0
 exact_only = false
@@ -564,7 +610,13 @@ id = "mixed_wide_noodle"
 # keyword in legacy_0017, because it must be declared AFTER the seasoning rule:
 # the app labels an item by its last tag, and from legacy_0017 the label would
 # still read Seasoning. Corpus: bestco_fresh 2026-11-13 $182.19.
-keywords = ["MIXED WID"]
+#
+# "MIXED NOO" is the same cut of 沙县拌面, Shaxian mixed noodles: "Yi Song Shaxian
+# Mixed Noo". It used to be Seasoning, through a fuzzy PIXIAN on "Shaxian",
+# and once PIXIAN went exact-only it matched nothing. Exact-only (see
+# `exact_only_keywords`): fuzzily it reaches MIXED NUTS. Corpus: bestco_fresh
+# 2026-06-25 $183.77.
+keywords = ["MIXED WID", "MIXED NOO"]
 tags = ["grocery/staple"]
 priority = 0
 exact_only = false
@@ -706,8 +758,13 @@ exact_only = false
 # Flavored", and STRAWBERRY and APPLE filed both cans as Fruit. A Drink rather
 # than a Juice, like Chi Forest's sparkling flavours. Corpus: bestco_fresh
 # 2026-11-13 $182.19.
+#
+# "PURE LEAF" makes bottled iced tea and names it by flavour (peach, lemon,
+# raspberry), the same trap. Bestco prints its peach black tea (桃味冰紅茶) as
+# "*Pure Leaf Red Brewed Ic", cut before ICED TEA, so nothing matched at all.
+# Corpus: bestco_fresh 2026-11-28 $92.19.
 id = "beverage_brands"
-keywords = ["NONGFU", "HEYTEA", "LIZIYUAN", "CANTABILE"]
+keywords = ["NONGFU", "HEYTEA", "LIZIYUAN", "CANTABILE", "PURE LEAF"]
 tags = ["grocery/drink"]
 priority = 1
 exact_only = false
