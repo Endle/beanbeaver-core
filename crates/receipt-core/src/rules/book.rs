@@ -526,7 +526,7 @@ disables = ["legacy_9999"]
         }
         assert_eq!(
             book.explain("Beat Quality - Squid Tent").account.as_deref(),
-            Some("Expenses:Food:Grocery:Seafood:Shrimp")
+            Some("Expenses:Food:Grocery:Seafood")
         );
         // The cases the rule exists for still work, including the OCR damage in
         // EGGS that motivated matching on QUAIL in the first place.
@@ -685,8 +685,10 @@ tags = ["grocery/dairy"]
         }
     }
 
-    /// Only named false-ingredient collisions subtract tags. Keep all other
-    /// bundled rules additive, including products that really contain a filling.
+    /// Only named false-ingredient collisions subtract tags, plus one species
+    /// veto: a named cephalopod drops the shrimp tag that the BLACK TIE brand
+    /// keyword gives every line it is on. Keep all other bundled rules additive,
+    /// including products that really contain a filling.
     #[test]
     fn bundled_subtraction_is_limited_to_false_ingredient_names() {
         for rule in RuleBook::bundled().item_rules() {
@@ -694,6 +696,7 @@ tags = ["grocery/dairy"]
             let expected: &[&str] = match rule.id.as_deref() {
                 Some("mitsuya_cider_soft_drink") => &["alcohol/beverage"],
                 Some("oyster_mushroom_vegetable") => &["grocery/seafood", "grocery/seafood/shrimp"],
+                Some("cephalopod_seafood") => &["grocery/seafood/shrimp"],
                 _ => &[],
             };
             assert_eq!(rule.remove_tags, expected, "{:?}", rule.id);
@@ -702,6 +705,8 @@ tags = ["grocery/dairy"]
         for (name, forbidden) in [
             ("Asahi - Mitsuya Cider Can", "alcohol"),
             ("Oyster Mushroom (L)", "grocery/seafood"),
+            ("*Black Tie Squid Carved x4", "grocery/seafood/shrimp"),
+            ("Beat Quality - Squid Tent", "grocery/seafood/shrimp"),
         ] {
             assert!(
                 !book
@@ -716,6 +721,8 @@ tags = ["grocery/dairy"]
             ("Apple Cider", "alcohol/beverage"),
             ("Fresh Oyster Meat", "grocery/seafood"),
             ("Shrimp Dumpling", "grocery/seafood/shrimp"),
+            ("Black Tie Raw P & D Whi", "grocery/seafood/shrimp"),
+            ("*Black Tie Squid Carved x4", "grocery/seafood"),
             ("Pork / Leek Du", "grocery/meat"),
         ] {
             assert!(
