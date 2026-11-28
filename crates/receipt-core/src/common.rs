@@ -305,6 +305,48 @@ pub(crate) const WEIGHT_UNIT_AT_SEP: &str = r"[\s'`,.\-]*";
 // rather than admitted here as a generic flag.
 pub(crate) const TAX_FLAG_CLASS: &str = r"(?:\*?[BbCcFfGgHhJjPpSsTtXx]{1,3}\d{0,2}\s*)*";
 
+/// True for Bestco's suggested-retail sub-line, `(<Chinese name>)@REG$11.99`,
+/// printed between an item's description and its weight row.
+///
+/// It quotes the regular price; it never carries the item's money, which is
+/// printed on the description row (unit items) or the weight row below it
+/// (`2.01 lb @ $9.88/lb  19.86`). On a leaning amount column it is the row the
+/// lifted extension overlaps first, so first-fit hands it that amount and the
+/// weight row then takes the *next* item's. One stolen amount is harmless,
+/// because the text path walks it back to the description above. A run is not:
+/// on a block of `Meat` counter lines, each takes its upper neighbour's
+/// amount and the last falls off the receipt. Typed `Never`, the row is skipped
+/// and the extension falls through to the weight row it belongs to.
+///
+/// OCR rarely reads the row cleanly. The Chinese collapses into a few junk
+/// glyphs, and the `@` is often lost with it: `(4A4REG$11.99`, `(AREG11.99`,
+/// `4#@REG$13.88`, bare `REG$1.99`. So the shape is anchored on what survives,
+/// a row that ENDS in the REG price, with no word of four or more letters
+/// before REG. That keeps out item names that merely contain REG (`NN REG
+/// POTATO CR`, `RUFFLES REG 7.99 H`), and a description OCR glued to the
+/// sub-line, which still owns its price.
+///
+/// Lives here because two layers ask it. Grouping types the row so it cannot
+/// claim an amount. The text path's backward walk steps over it when it climbs
+/// from a weight row to the item's name (`quotes_suggested_retail`). The second
+/// use follows from the first: once the amount sits on the weight row, that
+/// walk passes this row, and a short read such as `AREG$.99` would otherwise
+/// become the item's name.
+pub(crate) fn is_reg_price_annotation(text: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    static WORD: OnceLock<Regex> = OnceLock::new();
+    let Some(caps) = RE
+        .get_or_init(|| Regex::new(r"^\s*(.{0,20}?)REG\s*\$?\s*\d*[.,]?\d+\s*$").unwrap())
+        .captures(text)
+    else {
+        return false;
+    };
+    let prefix = caps.get(1).map_or("", |m| m.as_str());
+    !WORD
+        .get_or_init(|| Regex::new(r"[A-Za-z]{4,}").unwrap())
+        .is_match(prefix)
+}
+
 /// Costco's manufacturer-coupon line: `<coupon number> / <item number>`, printed
 /// under the item it reduces with a trailing-minus amount (`4.00- H`). Unlike
 /// `TPD/<item>` it carries no letters, so no keyword rule can tag it and every
@@ -829,7 +871,43 @@ pub struct ReceiptWarning {
 
 #[cfg(test)]
 mod tests {
-    use super::{activation_reference, is_incomplete_quantity_ocr, normalize_quantity_ocr};
+    use super::{
+        activation_reference, is_incomplete_quantity_ocr, is_reg_price_annotation,
+        normalize_quantity_ocr,
+    };
+
+    /// Every shape below is a real OCR read of Bestco's `(<name>)@REG$x.xx`
+    /// sub-line from the private corpus: the Chinese collapses into junk glyphs
+    /// and the `@` comes and goes.
+    #[test]
+    fn reg_price_annotation_survives_ocr_damage_and_nothing_else() {
+        for sub_line in [
+            "(4A4REG$11.99",
+            "(AREG11.99",
+            "4#@REG$13.88",
+            "REG$1.99",
+            "AREG$.99",
+            "(77) @REG$3.99",
+            "MF7KREG$1.99",
+            "(Z2EHB4#REG$13.88",
+            "N5@REG$599",
+            "(123cm)@REG$6.99",
+            "(FHFREG$15.99",
+        ] {
+            assert!(is_reg_price_annotation(sub_line), "{sub_line}");
+        }
+        for other in [
+            "NN REG POTATO CR",                       // a product called regular
+            "1696237 RUFFLES REG 7.99 H",             // ditto, and priced
+            "REG #:4 09/03/2026 19:48:45 TRANS #:92", // a register number
+            "Beef (4A4REG$11.99",                     // a name glued to the sub-line
+            "*Beef Shank Hind Muscle (4A4REG$11.99",  // owns its price
+            "Dried Oregano 2.99",
+            "REG$11.99 21.75", // the row and its amount as one box
+        ] {
+            assert!(!is_reg_price_annotation(other), "{other}");
+        }
+    }
 
     #[test]
     fn a_lost_at_and_dollar_is_recognised_only_as_a_whole_single_unit_row() {

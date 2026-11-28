@@ -248,6 +248,7 @@ fn amount_claim(text: &str) -> AmountClaim {
         || is_department_header_label(text)
         || is_priced_in_savings_label(text)
         || is_annotation_continuation_label(text)
+        || crate::common::is_reg_price_annotation(text)
         || crate::common::is_incomplete_quantity_ocr(text)
     {
         return AmountClaim::Never;
@@ -1684,6 +1685,38 @@ mod tests {
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0], vec![0, 1, 2, 3]);
         assert_eq!(lines[1], vec![4, 5, 6, 7]);
+    }
+
+    #[test]
+    fn a_reg_price_sub_line_does_not_start_a_shift() {
+        // Real geometry, Bestco 2026-11-28 (second capture), page 928 wide. The
+        // amount column of the meat block sits 8-13px high on a ~33px pitch, so
+        // the `@REG$11.99` sub-line overlaps the beef's 19.86 by 0.36 and, as an
+        // ordinary row, took it. The weight row then took the first Meat's 8.84,
+        // the first Meat took the second's 9.14, and the second Meat was left
+        // with nothing. The first capture of the same paper overlapped by 0.28
+        // and parsed clean, so the whole receipt turned on 3px.
+        let dets = vec![
+            det_span("*Baef Shank Hind Muscle", 80.0, 1858.0, 1902.0),
+            det_span("(4A4REG$11.99", 99.0, 1888.0, 1936.0),
+            det_span("19.86", 743.0, 1924.0, 1957.0),
+            det_span("2.01 1b @ $9.08/16", 95.0, 1927.0, 1971.0),
+            det_span("8.84", 756.0, 1956.0, 1992.0),
+            det_span("Meat", 96.0, 1969.0, 2001.0),
+            det_span("9.14", 756.0, 1988.0, 2024.0),
+            det_span("Meat", 94.0, 2003.0, 2035.0),
+        ];
+        let lines = group_detections_into_lines(&dets, 928.0);
+        assert_eq!(
+            render(&dets, &lines),
+            vec![
+                "*Baef Shank Hind Muscle",
+                "(4A4REG$11.99",
+                "2.01 1b @ $9.08/16 19.86",
+                "Meat 8.84",
+                "Meat 9.14",
+            ]
+        );
     }
 
     #[test]

@@ -2249,3 +2249,73 @@ fn a_subtotal_row_with_a_damaged_label_is_not_an_item() {
     let prices: Vec<Money> = parsed.items.iter().map(|item| item.price).collect();
     assert_eq!(prices, [Money::from_cents(267), Money::from_cents(460)]);
 }
+
+#[test]
+fn backward_walk_steps_over_a_reg_sub_line_with_no_price_to_split_at() {
+    // Bestco 2026-02-13: OCR read the `@REG$` sub-line as "AREG$.99". Once
+    // grouping stopped that row from holding the beef's 40.59, the amount sat
+    // on the weight row, and the walk up from it took "AREG$.99" as the name:
+    // `$.99` is no price to split at, and four letters in eight clear the
+    // alpha-ratio bar.
+    let lines = [
+        "*Beef Shank Hind Muscle",
+        "AREG$.99",
+        "5.08 1b @ $7.99/1b 40.59",
+    ]
+    .map(String::from);
+    let parsed = extract_text_items(&lines, &[Money::from_cents(4059)].into());
+    let observed: Vec<(String, Money)> = parsed
+        .items
+        .into_iter()
+        .map(|item| (item.description, item.price))
+        .collect();
+    assert_eq!(observed.len(), 1, "{observed:?}");
+    assert!(
+        observed[0].0.contains("Beef Shank Hind Muscle"),
+        "{observed:?}"
+    );
+    assert_eq!(observed[0].1, Money::from_cents(4059));
+}
+
+#[test]
+fn a_name_with_its_own_reg_sub_line_is_not_the_row_above_s_continuation() {
+    // Bestco 2026-02-13, live OCR, after grouping stopped `(N4#REG13.99` from
+    // holding Yongda's 15.08. The priced department banner establishes drift.
+    // Yongda sits unpriced under Pork's priced row, which reads like Pork's
+    // second name line ("Natrel 4.98" / "1 - 2% Partly Skimme"). Taken that
+    // way, the name above the weight row was consumed, and the row's 15.08 was
+    // forwarded to the beef shank, whose own 40.59 was dropped. The REG
+    // sub-line under Yongda says it is an item's own name.
+    let lines = [
+        "&8 Meat 4.40",
+        "Fresh Ham Bone",
+        "Pork Shoulder Steak BBQ S 10.55",
+        "*Yongda Black Angus Baef B",
+        "(N4#REG13.99",
+        "1.51 1b @ $9.99/1b 15.08",
+        "*Beef Shank Hind Muscle",
+        "5.08 1b @ $7.99/1b 40.59",
+        "&& Soya Product",
+    ]
+    .map(String::from);
+    let parsed = extract_text_items(&lines, &HashSet::new());
+    let observed: Vec<(String, Money)> = parsed
+        .items
+        .into_iter()
+        .map(|item| (item.description, item.price))
+        .collect();
+    assert!(
+        observed.contains(&(
+            "*Yongda Black Angus Baef B".to_string(),
+            Money::from_cents(1508)
+        )),
+        "{observed:?}"
+    );
+    assert!(
+        observed.contains(&(
+            "*Beef Shank Hind Muscle".to_string(),
+            Money::from_cents(4059)
+        )),
+        "{observed:?}"
+    );
+}
