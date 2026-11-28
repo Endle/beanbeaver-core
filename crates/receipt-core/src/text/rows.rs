@@ -389,6 +389,7 @@ pub(super) fn nearest_desc_above_consumed(
             || looks_like_quantity_expression(prev)
             || re_parenthetical_only().is_match(prev)
             || re_skip_patterns().is_match(prev)
+            || crate::common::is_reg_price_annotation(prev)
         {
             continue;
         }
@@ -408,7 +409,18 @@ pub(super) fn nearest_desc_above_consumed(
         // description is that item's multi-line name continuation
         // ("Natrel  4.98" / "1 - 2% Partly Skimme"), not a new item — keep
         // walking. Any other unclaimed description owns the row below it.
-        let is_continuation = j > 0 && used_text_lines[j - 1] && {
+        //
+        // Except a row with its own suggested-retail sub-line under it. Bestco
+        // prints `(<name>)@REG$x.xx` directly below an item's name, so the row
+        // above one is a name in its own right. On Bestco 2026-02-13,
+        // "*Yongda Black Angus Baef B" sits unpriced under "Pork Shoulder Steak
+        // BBQ S 10.55". Read as Pork's second line, it made the name above its
+        // weight row look consumed, and under drift that row's 15.08 went to
+        // the beef shank below.
+        let owns_reg_sub_line = normalized_lines
+            .get(j + 1)
+            .is_some_and(|below| crate::common::is_reg_price_annotation(below.trim()));
+        let is_continuation = !owns_reg_sub_line && j > 0 && used_text_lines[j - 1] && {
             let above = normalized_lines[j - 1].trim();
             match extract_trailing_price_cents(above) {
                 Some((_, _, price_start)) => {
@@ -583,7 +595,17 @@ pub(super) fn is_suggested_retail_row(line: &str, desc_part: &str) -> bool {
 /// Split at the first price and test the text to its left, exactly as the
 /// pairing call site does. [`has_reg_price_marker`] alone is NOT usable here:
 /// it fires on "OREG", which is inside OREGANO.
+///
+/// A bare sub-line is asked first, because it may have no price to split at:
+/// Bestco 2026-02-13 reads one as "AREG$.99", and `$.99` is not a price to
+/// [`re_find_prices`]. While grouping let that row hold the weighed beef's
+/// 40.59, nothing walked over it. Once grouping typed it (see
+/// [`crate::common::is_reg_price_annotation`]), the amount moved to the weight
+/// row below, and this walk named the beef "AREG$.99".
 pub(super) fn quotes_suggested_retail(line: &str) -> bool {
+    if crate::common::is_reg_price_annotation(line) {
+        return true;
+    }
     match re_find_prices().find(line) {
         Some(m) => is_suggested_retail_row(line, line[..m.start()].trim()),
         None => false,
