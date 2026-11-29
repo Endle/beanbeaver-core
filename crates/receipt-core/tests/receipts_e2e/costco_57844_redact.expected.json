@@ -47,7 +47,8 @@
     },
     {
       "description": "KS PAD - JLA",
-      "price": "21.49"
+      "price": "21.49",
+      "category": "Expenses:Pet:Supply"
     },
     {
       "description": "DOORDASH2X50",

@@ -10,7 +10,9 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use crate::categories::{build_rule_layers, BuildClassifierConfig, BuildRuleEntry, TagNode};
+use crate::categories::{
+    build_rule_layers, BuildClassifierConfig, BuildItemNumberEntry, BuildRuleEntry, TagNode,
+};
 use crate::merchant_match::MerchantFamily;
 use crate::merchant_vocab::{Expansion, MerchantVocab};
 use crate::parser::ParserRuleLayers;
@@ -51,6 +53,27 @@ struct DocumentToml {
     brands: Vec<BrandToml>,
     #[serde(default)]
     rules: Vec<RuleToml>,
+    /// Items identified by their merchant's item number. See
+    /// [`crate::categories::classify_item_number`].
+    #[serde(default)]
+    item_numbers: Vec<ItemNumberToml>,
+}
+
+/// One item-number entry: the product a merchant's printed code identifies.
+///
+/// `merchant` is the canonical family name (`COSTCO`), the same key the merchant
+/// vocabulary uses, because an item number means nothing outside its chain.
+/// `number` is written exactly as printed, digits only. `name` is for the
+/// reader of the document and is not used.
+#[derive(Debug, Deserialize)]
+struct ItemNumberToml {
+    merchant: String,
+    number: String,
+    #[serde(default)]
+    tags: StringOrList,
+    #[serde(default)]
+    #[allow(dead_code)]
+    name: Option<String>,
 }
 
 /// One brand entry: a `name` to mask, and optionally the `tags` that the name
@@ -266,6 +289,15 @@ fn to_build_config(parsed: &DocumentToml) -> BuildClassifierConfig {
                 })
             }))
             .collect(),
+        item_numbers: parsed
+            .item_numbers
+            .iter()
+            .map(|entry| BuildItemNumberEntry {
+                merchant: entry.merchant.trim().to_string(),
+                number: entry.number.trim().to_string(),
+                tag_paths: normalize_tags(entry.tags.clone().into_trimmed()),
+            })
+            .collect(),
     }
 }
 
@@ -282,11 +314,15 @@ fn validate_tag_paths(
         vocabulary.iter().map(|node| node.path.as_str()).collect();
     let mut unknown: Vec<String> = Vec::new();
     for config in configs {
-        for rule in &config.rules {
-            for path in rule.tag_paths.iter().chain(rule.remove_tags.iter()) {
-                if !known.contains(path.as_str()) && !unknown.contains(path) {
-                    unknown.push(path.clone());
-                }
+        let item_number_paths = config.item_numbers.iter().flat_map(|e| e.tag_paths.iter());
+        for path in config
+            .rules
+            .iter()
+            .flat_map(|rule| rule.tag_paths.iter().chain(rule.remove_tags.iter()))
+            .chain(item_number_paths)
+        {
+            if !known.contains(path.as_str()) && !unknown.contains(path) {
+                unknown.push(path.clone());
             }
         }
     }
@@ -297,6 +333,31 @@ fn validate_tag_paths(
     Err(format!(
         "unknown tag path(s) not declared in the vocabulary: {}",
         unknown.join(", ")
+    ))
+}
+
+/// Reject an item-number entry that could never match or would match wrongly.
+///
+/// The parser captures an item number as the digits printed before the name,
+/// so a number with anything else in it can never be looked up. An entry with
+/// no tags would identify an item and then say nothing about it, and one with
+/// no merchant would apply to every chain. All three are typos to surface, not
+/// entries to skip.
+fn validate_item_numbers(configs: &[BuildClassifierConfig]) -> Result<(), String> {
+    let mut bad: Vec<String> = Vec::new();
+    for entry in configs.iter().flat_map(|c| c.item_numbers.iter()) {
+        let number_ok =
+            !entry.number.is_empty() && entry.number.bytes().all(|b| b.is_ascii_digit());
+        if entry.merchant.is_empty() || !number_ok || entry.tag_paths.is_empty() {
+            bad.push(format!("{}/{}", entry.merchant, entry.number));
+        }
+    }
+    if bad.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "invalid item_numbers entr(ies), each needs a merchant, an all-digit number and tags: {}",
+        bad.join(", ")
     ))
 }
 
@@ -405,6 +466,7 @@ pub fn parser_rule_layers_with_overrides(
 
     validate_tag_paths(&configs, &vocabulary)?;
     validate_disable_ids(&configs)?;
+    validate_item_numbers(&configs)?;
     Ok(finish_layers(build_rule_layers(
         accounts,
         configs,

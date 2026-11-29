@@ -658,6 +658,66 @@ tags = ["grocery/dairy"]
         assert_eq!(masked_only.explain("ZZZ BRAND WIDGET").account, None);
     }
 
+    /// Item numbers load, layer and validate like rules: an override replaces a
+    /// bundled entry for the same merchant and number, numbers are matched as
+    /// printed, and a typo is a load error rather than an entry that silently
+    /// never matches.
+    #[test]
+    fn item_numbers_layer_and_validate_like_rules() {
+        use crate::categories::classify_item_number;
+        let bundled = &RuleBook::bundled().layers().category_rules;
+        let pads = classify_item_number("Costco", "1792990", bundled).expect("bundled entry");
+        assert_eq!(pads.account.as_deref(), Some("Expenses:Pet:Supply"));
+        assert!(classify_item_number("NO FRILLS", "1792990", bundled).is_none());
+
+        let book = RuleBook::with_overrides(&[r#"
+[[item_numbers]]
+merchant = "COSTCO"
+number = "1792990"
+tags = ["household/supply"]
+
+[[item_numbers]]
+merchant = "COSTCO"
+number = "000458"
+tags = ["grocery/dairy"]
+"#])
+        .expect("override loads");
+        let layers = &book.layers().category_rules;
+        assert_eq!(
+            classify_item_number("COSTCO", "1792990", layers)
+                .and_then(|c| c.account)
+                .as_deref(),
+            Some("Expenses:Home:HouseholdSupply")
+        );
+        assert!(classify_item_number("COSTCO", "000458", layers).is_some());
+        assert!(
+            classify_item_number("COSTCO", "458", layers).is_none(),
+            "leading zeros are part of the printed number"
+        );
+
+        for (bad, why) in [
+            (
+                "merchant = \"COSTCO\"\nnumber = \"1792990\"\ntags = [\"no/such/tag\"]",
+                "unknown tag",
+            ),
+            (
+                "merchant = \"COSTCO\"\nnumber = \"17929A0\"\ntags = [\"pet/supply\"]",
+                "not digits",
+            ),
+            (
+                "merchant = \"COSTCO\"\nnumber = \"1792990\"\ntags = []",
+                "no tags",
+            ),
+            (
+                "merchant = \"\"\nnumber = \"1792990\"\ntags = [\"pet/supply\"]",
+                "no merchant",
+            ),
+        ] {
+            let doc = format!("[[item_numbers]]\n{bad}\n");
+            assert!(RuleBook::with_overrides(&[doc.as_str()]).is_err(), "{why}");
+        }
+    }
+
     #[test]
     fn lottery_tickets_file_to_entertainment() {
         let book = RuleBook::bundled();

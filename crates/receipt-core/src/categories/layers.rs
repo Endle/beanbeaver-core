@@ -5,7 +5,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{expand_tag_paths, BuildClassifierConfig, CategoryRule, CategoryRuleLayers, TagNode};
+use super::{
+    expand_tag_paths, BuildClassifierConfig, CategoryRule, CategoryRuleLayers, ItemNumberEntry,
+    TagNode,
+};
 
 pub fn build_rule_layers(
     default_account_mapping: HashMap<String, String>,
@@ -27,9 +30,32 @@ pub fn build_rule_layers(
     let mut exact_only_keywords = HashSet::new();
     let mut brands: Vec<String> = Vec::new();
     let mut rules = Vec::new();
+    let mut item_numbers: HashMap<(String, String), ItemNumberEntry> = HashMap::new();
 
     for (idx, config) in classifier_configs.into_iter().enumerate() {
         let layer_priority = ((idx + 1) as i32) * 100;
+        // A later layer's entry for the same merchant and number replaces the
+        // earlier one outright, so an override can re-file a bundled item.
+        for entry in config.item_numbers {
+            let merchant = entry.merchant.trim().to_ascii_uppercase();
+            let number = entry.number.trim().to_string();
+            if merchant.is_empty() || number.is_empty() || entry.tag_paths.is_empty() {
+                continue;
+            }
+            let category = entry
+                .tag_paths
+                .iter()
+                .find(|path| account_mapping.contains_key(*path))
+                .cloned();
+            item_numbers.insert(
+                (merchant, number),
+                ItemNumberEntry {
+                    tags: expand_tag_paths(&entry.tag_paths),
+                    tag_paths: entry.tag_paths,
+                    category,
+                },
+            );
+        }
         for brand in config.brands {
             let cleaned = brand.trim().to_ascii_uppercase();
             if !cleaned.is_empty() && !brands.contains(&cleaned) {
@@ -83,5 +109,6 @@ pub fn build_rule_layers(
         brands,
         account_mapping,
         tag_vocabulary,
+        item_numbers,
     }
 }

@@ -117,6 +117,32 @@ name = "Meat Corner"
 name = "APPLE GC"
 tags = ["gift_card"]
 
+# ITEM NUMBERS — products identified by the code their merchant prints.
+#
+# Keywords guess what an item is from its printed name. An item number names
+# the product, so an entry here REPLACES the keyword classification rather than
+# joining it, and that is the point: when a name's keywords are confidently
+# wrong, no keyword rule can fix the line without breaking other lines.
+#
+# `merchant` is the canonical family (`default_merchant_families.toml`), because
+# an item number means nothing outside its chain. `number` is written as
+# printed, digits only. The parser captures numbers only on Costco today
+# (`extraction::leading_item_number`), so Costco is the only merchant that can
+# match. A number OCR misread does not match, and the line keeps its keyword
+# classification. `name` is for the reader.
+#
+# Prefer a keyword rule when the printed name is enough. Add an item number
+# when the name says nothing useful, or says something wrong.
+
+# `KS PAD - JLA` is Kirkland Signature dog training pads. `PAD` is the
+# sanitary-pad keyword (`legacy_0030`), so the line filed as Personal Care, and
+# nothing else in the name says "dog". Corpus: costco 2026-11-14 $60.61.
+[[item_numbers]]
+merchant = "COSTCO"
+number = "1792990"
+tags = ["pet/supply"]
+name = "Kirkland Signature dog training pads"
+
 # RULE IDS ARE A COMPATIBILITY SURFACE — FROZEN AND ADDITIVE.
 #
 # An override document may write `disables = ["legacy_0000"]` to void a bundled

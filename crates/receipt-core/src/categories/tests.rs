@@ -695,6 +695,7 @@ fn list_item_categories_returns_sorted_key_account_pairs() {
             exact_only: false,
             ..Default::default()
         }],
+        item_numbers: vec![],
     };
     let mut accounts = default_category_accounts();
     accounts.insert(
@@ -739,6 +740,7 @@ fn project_rule_key_maps_via_account_config() {
             exact_only: true,
             ..Default::default()
         }],
+        item_numbers: vec![],
     };
     let accounts: HashMap<String, String> = [(
         "grocery/staple".to_string(),
