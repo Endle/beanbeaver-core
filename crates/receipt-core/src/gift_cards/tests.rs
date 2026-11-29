@@ -62,6 +62,24 @@ fn balance_labels_survive_missing_colons_without_matching_longer_words() {
 }
 
 #[test]
+fn expiry_label_survives_a_missing_colon_without_matching_longer_words() {
+    for row in [
+        "123456xxxxx1112223x EXP NONE",
+        "123456xxxxx1112223x EXPNONE",
+    ] {
+        let cards = redemption(&format!(
+            "Gift Card 37.45\n{row}\nAUTHOR.#:654321 BAL: 12.55"
+        ));
+        assert_eq!(cards[0].expiry, GiftCardExpiry::NoExpiry, "{row}");
+        assert!(cards[0].unresolved_fields.is_empty(), "{row}");
+    }
+    for row in ["EXPRESS NONE", "EXPIRY NONE", "EXP ???"] {
+        let cards = redemption(&format!("Gift Card 37.45\n{row}\nBAL: 12.55"));
+        assert_eq!(cards[0].expiry, GiftCardExpiry::Unknown, "{row}");
+    }
+}
+
+#[test]
 fn colonless_balance_keeps_invalid_amounts_and_conflicts_unresolved() {
     for detail in [
         "BAL -18.00",
