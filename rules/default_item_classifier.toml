@@ -77,7 +77,17 @@
 #   MIXED NOO (staple, mixed_wide_noodle) is MIXED NOODLE cut to the column. Its
 #           bigrams are five of seven inside MIXED NUTS, which clears the 0.70
 #           bar, so it matches literally only.
-exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO"]
+#   BACKPACK (clothing, legacy_0051) fuzzy-matched Dollarama's "MEGA PACK BALLOO"
+#           (BA/AC/CK/PA are four of its five bigrams inside "PACKBALLO") and,
+#           at priority 20, filed a bag of balloons as Clothing. Costco prints
+#           the word in full.
+#   BREATH  (mint, legacy_0022) fuzzy-matched "XMAS WREATH" (four of five
+#           bigrams) and filed a Christmas wreath as breath mints. GINGER/FINGER
+#           again: one letter apart, nothing misread.
+#   BALLOO, XMAS, WREATH (decoration) are short or truncated, and every one of
+#           them has a neighbour above: BALLOT, XMAS's own three-letter tail,
+#           BREATH. They only ever appear literally.
+exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO", "BACKPACK", "BREATH", "BALLOO", "XMAS", "WREATH"]
 
 # BRANDS — text that names the maker, blanked out before any keyword is matched.
 #
@@ -179,6 +189,27 @@ id = "frozen_department_item"
 keywords = ["FROZEN"]
 tags = ["grocery/frozen"]
 priority = -200
+exact_only = false
+
+# Party and seasonal decorations. Dollarama prints them as "MEGA PACK BALLOO"
+# (its column cuts BALLOON, and BALLOO still matches the full word) and
+# "XMAS-PLAQUES", "XMAS-BELL", "XMAS SNOWFLAKE", "XMAS WREATH". Corpus:
+# dollarama 2026-11-13 $20.91.
+#
+# XMAS names a season, not a product, so it must never outrank the product it
+# qualifies: "XMAS COOKIES" are bakery and "XMAS TEA" is tea. Two mechanisms,
+# the same pair `frozen_department_item` uses:
+#
+#   priority  -100, so any product keyword on the line wins the account and
+#             this rule files a line only when nothing else matched it.
+#   position  near the top, because tags union in FILE order and the app labels
+#             an item by its LAST tag. Declared here, `household/decoration` is
+#             the label only when it is the only tag.
+[[rules]]
+id = "decoration"
+keywords = ["XMAS", "CHRISTMAS", "BALLOO", "WREATH", "ORNAMENT", "GARLAND", "TINSEL"]
+tags = ["household/decoration"]
+priority = -100
 exact_only = false
 
 # Foody Mart's BBQ counter (燒臘: char siu, roast duck, sold cooked by weight)
@@ -968,6 +999,17 @@ keywords = ["DOG FOOD", "CAT FOOD", "PET FOOD", "KIBBLE", "DOG TREAT", "CAT TREA
 tags = ["pet"]
 priority = 0
 exact_only = false
+
+# Dog waste bags. Dollarama prints them as a bare "WASTE BAG" (the user
+# confirmed what it is). Kitchen garbage bags print as GARBAGE or TRASH. Exact
+# so that WASTE BAG cannot fuzz onto PASTE or TASTE. Corpus: dollarama
+# 2026-11-13 $20.91.
+[[rules]]
+id = "pet_waste_bags"
+keywords = ["WASTE BAG", "POOP BAG"]
+tags = ["pet/supply"]
+priority = 0
+exact_only = true
 
 [[rules]]
 id = "huggies_wipes_pet"
