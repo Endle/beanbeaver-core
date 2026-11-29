@@ -184,6 +184,11 @@ display = "Household"
 path = "household/supply"
 display = "Supply"
 
+# Party and seasonal decorations: balloons, Christmas ornaments, wreaths.
+[[tags]]
+path = "household/decoration"
+display = "Decoration"
+
 # The old key `personal_care_tooth` split into ["personal","care","tooth"];
 # "personal" alone is not a thing an item can be.
 [[tags]]
@@ -281,6 +286,7 @@ display = "Membership"
 "grocery/drink/coffee" = "Expenses:Food:Grocery:Drink:Coffee"
 "alcohol/beverage" = "Expenses:Food:AlcoholicBeverage"
 "household/supply" = "Expenses:Home:HouseholdSupply"
+"household/decoration" = "Expenses:Home:Decoration"
 "personal_care" = "Expenses:PersonalCare"
 "personal_care/tooth" = "Expenses:PersonalCare:Tooth"
 "pet" = "Expenses:Pet"

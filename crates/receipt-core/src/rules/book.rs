@@ -718,6 +718,46 @@ tags = ["grocery/dairy"]
         }
     }
 
+    /// `decoration` files a line only when nothing else does, and is never the
+    /// label when something else does: XMAS names a season, not a product.
+    /// The two keywords it used to lose to by fuzz are exact now, and still
+    /// match their own products.
+    #[test]
+    fn decoration_is_a_last_resort_and_never_the_label_of_a_product() {
+        let book = RuleBook::bundled();
+        for line in [
+            "XMAS WREATH 667888091058",
+            "MEGA PACK BALLOO 667888077700",
+            "XMAS-BELL",
+        ] {
+            assert_eq!(
+                book.explain(line).account.as_deref(),
+                Some("Expenses:Home:Decoration"),
+                "{line}"
+            );
+        }
+        for (line, account) in [
+            ("XMAS COOKIES", "Expenses:Food:Grocery:Bakery"),
+            ("XMAS TEA", "Expenses:Food:Grocery:Drink:Coffee"),
+        ] {
+            let explained = book.explain(line);
+            assert_eq!(explained.account.as_deref(), Some(account), "{line}");
+            assert_ne!(
+                explained.tags.last().map(String::as_str),
+                Some("household/decoration"),
+                "{line}: the app labels an item by its last tag"
+            );
+        }
+        assert_eq!(
+            book.explain("BREATH MINTS").account.as_deref(),
+            Some("Expenses:Food:Grocery:Snacks:Mint")
+        );
+        assert_eq!(
+            book.explain("1986061 BACKPACK").account.as_deref(),
+            Some("Expenses:Shopping:Clothing")
+        );
+    }
+
     #[test]
     fn lottery_tickets_file_to_entertainment() {
         let book = RuleBook::bundled();
