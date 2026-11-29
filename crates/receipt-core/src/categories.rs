@@ -95,6 +95,31 @@ pub struct CategoryRuleLayers {
     pub account_mapping: HashMap<String, String>,
     /// The declared tag vocabulary these rules are validated against.
     pub tag_vocabulary: Vec<TagNode>,
+    /// Items identified by the code their merchant prints for them, keyed by
+    /// (canonical merchant, upper-cased; item number). See
+    /// [`classify_item_number`].
+    pub item_numbers: HashMap<(String, String), ItemNumberEntry>,
+}
+
+/// What an item number identifies: the tags of one specific product.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ItemNumberEntry {
+    /// Declared tag paths.
+    pub tag_paths: Vec<String>,
+    /// The first declared path that has an account, as for a rule.
+    pub category: Option<String>,
+    /// `tag_paths` expanded with their ancestors, least specific first.
+    pub tags: Vec<String>,
+}
+
+/// One `[[item_numbers]]` entry as written in a rule document.
+#[derive(Clone, Debug, Default)]
+pub struct BuildItemNumberEntry {
+    /// Canonical merchant family name, as `merchant_match` resolves it.
+    pub merchant: String,
+    /// The item number exactly as printed: digits only, leading zeros kept.
+    pub number: String,
+    pub tag_paths: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -123,6 +148,8 @@ pub struct BuildClassifierConfig {
     /// Brand names to blank out before matching. See [`mask_brands`].
     pub brands: Vec<String>,
     pub rules: Vec<BuildRuleEntry>,
+    /// See [`CategoryRuleLayers::item_numbers`].
+    pub item_numbers: Vec<BuildItemNumberEntry>,
 }
 
 #[derive(Clone, Debug)]
@@ -323,6 +350,35 @@ fn classification_from_matches(
         account,
         tags,
     }
+}
+
+/// Classify an item by the number its merchant printed for it, if a rule
+/// document identifies that number.
+///
+/// An item number names one product, so when it is known it *replaces* the
+/// keyword classification rather than joining it. Keywords guess from a
+/// printed name, and the guess can be confidently wrong: Costco's
+/// `1792990 KS PAD - JLA` is a pack of dog training pads, and `PAD` is a
+/// sanitary-pad keyword. Merging would keep that personal-care tag next to the
+/// right one.
+///
+/// The number is matched exactly, as the parser captured it. It is never
+/// OCR-repaired: a misread number fails closed to the keyword classification,
+/// which is no worse than having no entry.
+pub fn classify_item_number(
+    merchant: &str,
+    number: &str,
+    layers: &CategoryRuleLayers,
+) -> Option<ItemClassification> {
+    let entry = layers.item_numbers.get(&(
+        merchant.trim().to_ascii_uppercase(),
+        number.trim().to_string(),
+    ))?;
+    Some(ItemClassification {
+        tag_path: entry.category.clone(),
+        account: resolve_account_target(entry.category.as_deref(), &layers.account_mapping, None),
+        tags: entry.tags.clone(),
+    })
 }
 
 pub fn classify_item(description: &str, layers: &CategoryRuleLayers) -> ItemClassification {

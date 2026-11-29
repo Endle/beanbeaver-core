@@ -160,6 +160,26 @@ fn build_item(
     }
 }
 
+/// Re-file `item` by its item number when a rule document identifies it. See
+/// [`categories::classify_item_number`]: an identified product's tags replace
+/// whatever its printed name's keywords guessed.
+pub(crate) fn apply_item_number_classification(
+    item: &mut ParsedReceiptItem,
+    merchant_canonical: Option<&str>,
+    rule_layers: &ParserRuleLayers,
+) {
+    let (Some(merchant), Some(number)) = (merchant_canonical, item.item_number.as_deref()) else {
+        return;
+    };
+    if let Some(classification) =
+        categories::classify_item_number(merchant, number, &rule_layers.category_rules)
+    {
+        item.tag_path = classification.tag_path;
+        item.account = classification.account;
+        item.tags = classification.tags;
+    }
+}
+
 /// Tag `item` with its department's path, as a rule declaring that path would.
 ///
 /// Skipped when the rules in force do not declare the path: a user document may
@@ -652,6 +672,11 @@ pub fn parse_receipt(
             parsed.description = crate::extraction::normalize_foody_description(parsed.description);
         }
         parsed.item_number = item_number;
+        apply_item_number_classification(
+            &mut parsed,
+            merchant_match.canonical.as_deref(),
+            rule_layers,
+        );
         (parsed, item.department)
     });
 
@@ -1324,6 +1349,40 @@ mod tests {
             &[],
             2026,
         )
+    }
+
+    /// A number a rule document identifies re-files its line by identity. The
+    /// printed name's `PAD` is a sanitary-pad keyword, and the product is dog
+    /// training pads. A neighbouring number is another product and keeps the
+    /// keyword guess.
+    #[test]
+    fn a_known_costco_item_number_files_by_identity_not_by_name() {
+        let families = crate::rules::default_merchant_families();
+        let layers = default_parser_rule_layers();
+        let parse = |row: &str| {
+            super::parse_receipt(
+                &crate::ocr_document::OcrDocument::from_text(&format!(
+                    "COSTCO\n{row} 21.99 H\nSUBTOTAL 21.99\nTOTAL 21.99"
+                )),
+                &layers,
+                "receipt.jpg",
+                &[],
+                &families,
+                2026,
+            )
+        };
+        let known = parse("1792990 KS PAD - JLA");
+        let pads = &known.items[0];
+        assert_eq!(pads.item_number.as_deref(), Some("1792990"));
+        assert_eq!(pads.account.as_deref(), Some("Expenses:Pet:Supply"));
+        assert_eq!(pads.tag_path.as_deref(), Some("pet/supply"));
+        assert_eq!(pads.tags, vec!["pet", "pet/supply"]);
+
+        let unknown = parse("1792991 KS PAD - JLA");
+        assert_eq!(
+            unknown.items[0].account.as_deref(),
+            Some("Expenses:PersonalCare")
+        );
     }
 
     #[test]

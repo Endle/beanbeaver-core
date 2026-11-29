@@ -667,6 +667,15 @@ pub fn reformat_with_context(
                     .get(item.description.as_str())
                     .and_then(|prior| prior.item_number.clone())
             });
+            // An identified item keeps its identity through an edit to its
+            // name, unless the user picked a category themselves.
+            if item.tag_path.is_empty() {
+                crate::parser::apply_item_number_classification(
+                    &mut corrected,
+                    parsed_out.merchant_match.canonical.as_deref(),
+                    rule_layers,
+                );
+            }
             corrected.gift_card = item.gift_card.clone();
             if let Some(gift) = &mut corrected.gift_card {
                 if !gift_sources.insert(gift.source_id.clone()) {
@@ -906,6 +915,43 @@ mod tests {
             corrections,
             None,
         )
+    }
+
+    /// An identified item keeps its identity when the user edits its name: the
+    /// edit re-classifies the line, and the item number outranks the new name's
+    /// keywords. A category the user picks outranks both.
+    #[test]
+    fn an_identified_item_keeps_its_identity_through_a_name_edit() {
+        let parsed = sample_parsed();
+        let mut renamed = item("1792990 KS PAD - JLA", "21.99", "");
+        renamed.item_number = Some("1792990".into());
+        let out = try_reformat(
+            &parsed,
+            &ReceiptCorrections {
+                items: Some(vec![renamed]),
+                ..no_corrections()
+            },
+        )
+        .expect("reformat");
+        assert_eq!(
+            out.parsed.items[0].account.as_deref(),
+            Some("Expenses:Pet:Supply")
+        );
+
+        let mut chosen = item("1792990 KS PAD - JLA", "21.99", "household/supply");
+        chosen.item_number = Some("1792990".into());
+        let out = try_reformat(
+            &parsed,
+            &ReceiptCorrections {
+                items: Some(vec![chosen]),
+                ..no_corrections()
+            },
+        )
+        .expect("reformat");
+        assert_eq!(
+            out.parsed.items[0].tag_path.as_deref(),
+            Some("household/supply")
+        );
     }
 
     /// The defect `tag_path` is named for: a scanned line reported
