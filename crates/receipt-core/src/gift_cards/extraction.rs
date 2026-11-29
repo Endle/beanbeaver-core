@@ -75,7 +75,11 @@ fn auth_re() -> &'static Regex {
 }
 fn expiry_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"(?i)\bEXP\s*[:.]\s*(NONE\b|\d{4}[-/]\d{1,2}[-/]\d{1,2}\b|\d{1,2}[-/]\d{4}\b|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?\b|\d{1,2} [A-Z]{3} \d{4}\b)").unwrap())
+    // OCR may drop the separator, as it does for BAL: a pen mark through the
+    // colon of a printed `EXP:NONE` reads `EXP NONE`. The value alternatives
+    // stay strict, so EXPRESS or EXPIRY (letters, not a value, after EXP)
+    // still never match.
+    RE.get_or_init(|| Regex::new(r"(?i)\bEXP\s*[:.]?\s*(NONE\b|\d{4}[-/]\d{1,2}[-/]\d{1,2}\b|\d{1,2}[-/]\d{4}\b|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?\b|\d{1,2} [A-Z]{3} \d{4}\b)").unwrap())
 }
 fn amounts(s: &str) -> Vec<i64> {
     amount_re()
