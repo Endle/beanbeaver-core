@@ -1704,6 +1704,17 @@ priority = -90
 exact_only = false
 
 [[rules]]
+id = "till_donation"
+# A charity donation rung up as its own line, as LCBO prints `DONATION $2.00`.
+# Nothing else in the rules matches the word, so the line used to fall through
+# to Expenses:FIXME. Exact-only: the line names itself, and a fuzzy match has
+# nothing to recover here but other words to misfire on.
+keywords = ["DONATION"]
+tags = ["donation"]
+priority = 0
+exact_only = true
+
+[[rules]]
 id = "panda_cookie_snack"
 # A boxed Panda cookie is a packaged snack, not fresh bakery. The bakery rule
 # (legacy_0015) matches "COOKIE" exactly, and at equal priority the longer
