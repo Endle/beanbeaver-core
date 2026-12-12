@@ -1116,6 +1116,27 @@ fn pair_columns(
 /// first-fit pairing can give that summary its neighbour's payment as well.
 /// Only exact summary labels participate; item layouts keep their normal path.
 /// Ambiguous candidates, or a closer label/RIGHT amount, leave pairing alone.
+///
+/// "A closer label" means one that could own the amount, judged the way
+/// `pair_columns` would judge it. Reservation runs ahead of pairing, so it has
+/// to honour [`AmountClaim`] in both directions: it may not take what pairing
+/// would refuse (the sign filter below), and a row that pairing would refuse
+/// the amount to is no rival for it. Without the second half a leaning amount
+/// column defeats the reservation exactly when it is needed. On an LCBO
+/// receipt whose amounts sit half a row high, the total sits between the
+/// `(1 @ 2.00)` quantity row and `Total`, 17 px from one and 18 px from the
+/// other. The quantity row has the parenthesised-annotation shape and is typed
+/// `Never`, yet it counted as the closer rival. `Total` then took the deposit
+/// amount below it, 0.20, and reported that as the receipt's total.
+///
+/// The same receipt says why a label printed in MIDDLE counts as a rival
+/// too. `Deposit (DEP)` starts a pixel left of `Total`, in the same column,
+/// and is still MIDDLE: that column falls in the 0.2-0.3 transition band,
+/// where only digit-led tokens and summary vocabulary count as LEFT. It labels
+/// its own row all the same, and it is closer to the 0.20 than `Total` is.
+/// Only a text label on a different row from the anchor counts,
+/// so a `$` or a word printed beside the anchor on its own row cannot veto
+/// the anchor's amount.
 fn summary_middle_claims(
     dets: &[Detection],
     left: &[usize],
@@ -1127,25 +1148,47 @@ fn summary_middle_claims(
             if !is_summary_anchor_label(&dets[anchor].text) {
                 return None;
             }
+            let anchor_det = &dets[anchor];
+            let middle_labels: Vec<usize> = middle
+                .iter()
+                .copied()
+                .filter(|&other| {
+                    !is_amount_shaped(&dets[other].text) && !centers_agree(dets, other, &[anchor])
+                })
+                .collect();
             let candidates: Vec<_> = middle
                 .iter()
                 .copied()
                 .filter(|&m| {
                     let amount = &dets[m];
-                    let distance = (amount.center_y - dets[anchor].center_y).abs();
+                    let distance = (amount.center_y - anchor_det.center_y).abs();
+                    let may_hold = |row: usize| amount_claim(&dets[row].text).accepts(&amount.text);
+                    // The amount sits between the anchor and a LEFT row that may
+                    // not hold it: the half-row lean, where neither box's centre
+                    // lies inside the other's span and `centers_agree` reads a
+                    // pixel either way. The row on the other side is out of the
+                    // contest, so the anchor is the amount's only neighbour.
+                    let straddles_a_row_that_may_not_hold_it = left.iter().any(|&other| {
+                        other != anchor
+                            && boxes_overlap_y(&dets[other], amount, PAIR_OVERLAP_GATE)
+                            && (dets[other].center_y - amount.center_y).signum()
+                                != (anchor_det.center_y - amount.center_y).signum()
+                            && !may_hold(other)
+                    });
                     is_standalone_money(&amount.text)
                         // A summary figure is never negative. Without this a
                         // discount printed in MIDDLE is reservable by the
                         // TOTAL above it, which `pair_columns` would have
                         // refused — see `AmountClaim::NegativeOnly`.
                         && !is_negative_amount(&amount.text)
-                        && amount.min_x > dets[anchor].min_x
-                        && boxes_overlap_y(&dets[anchor], amount, PAIR_OVERLAP_GATE)
-                        && centers_agree(dets, m, &[anchor])
-                        && !left.iter().any(|&other| {
+                        && amount.min_x > anchor_det.min_x
+                        && boxes_overlap_y(anchor_det, amount, PAIR_OVERLAP_GATE)
+                        && (centers_agree(dets, m, &[anchor]) || straddles_a_row_that_may_not_hold_it)
+                        && !left.iter().chain(&middle_labels).any(|&other| {
                             other != anchor
                                 && dets[other].min_x < amount.min_x
                                 && (dets[other].center_y - amount.center_y).abs() <= distance
+                                && may_hold(other)
                         })
                         && !right.iter().any(|&r| {
                             is_standalone_money(&dets[r].text)
@@ -1635,6 +1678,87 @@ mod tests {
         assert_eq!(
             summary_middle_claims(&neighbor, &[0, 2], &[1], &[]),
             [None, None]
+        );
+    }
+
+    /// An item block whose amount column leans up by half a row, with the
+    /// de-padded spans of a real receipt and synthetic text. Every amount
+    /// starts left of [`RIGHT_COLUMN_CUT`], so all of them are MIDDLE. `Total`
+    /// starts inside the LEFT transition band, and `Deposit (DEP)`, one pixel
+    /// to its left, is MIDDLE because it is not summary vocabulary. The total
+    /// `15.95` sits between `(1 @ 3.00)` and `Total`, 17 px from one and 18 px
+    /// from the other, and neither box's centre lies inside the other's span.
+    fn half_row_lean_summary() -> Vec<Detection> {
+        vec![
+            det_span("HOUSE WINE", 61.0, 778.0, 811.0),
+            det_span("00001234", 87.0, 813.0, 845.0),
+            det_span("DEP .20 ea.", 400.0, 792.0, 836.0),
+            det_span("12.95", 439.0, 827.0, 870.0),
+            det_span("(1 @ 12.75)", 86.0, 849.0, 882.0),
+            det_span("DONATION $3.00", 64.0, 888.0, 917.0),
+            det_span("00150000", 88.0, 925.0, 953.0),
+            det_span("3.00", 450.0, 938.0, 972.0),
+            det_span("(1 @ 3.00)", 87.0, 958.0, 991.0),
+            det_span("15.95", 442.0, 974.0, 1009.0),
+            det_span("Total", 186.0, 992.0, 1027.0),
+            det_span("0.20", 451.0, 1008.0, 1049.0),
+            det_span("Deposit (DEP)", 185.0, 1017.0, 1066.0),
+            det_span("15.95", 441.0, 1084.0, 1123.0),
+            det_span("Gift Card", 184.0, 1092.0, 1136.0),
+        ]
+    }
+
+    #[test]
+    fn a_half_row_lean_gives_the_total_its_own_amount() {
+        let lines = rendered(&half_row_lean_summary(), 660.0);
+        // Before: `(1 @ 3.00) 15.95` and `Deposit (DEP) Total 0.20`, so the
+        // receipt's total read as the deposit.
+        assert_eq!(
+            lines[lines.len() - 4..],
+            [
+                "(1 @ 3.00)",
+                "Total 15.95",
+                "Deposit (DEP) 0.20",
+                "Gift Card 15.95"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_row_that_may_not_hold_the_amount_is_no_rival_for_it() {
+        let dets = half_row_lean_summary();
+        let (left, middle) = (vec![8, 10], vec![9]);
+        assert_eq!(
+            summary_middle_claims(&dets, &left, &middle, &[]),
+            [None, Some(9)]
+        );
+        // A row that could hold 15.95 would still be the closer label, and the
+        // reservation stays off.
+        let mut priced = dets.clone();
+        priced[8].text = "HOUSE RED".into();
+        assert_eq!(
+            summary_middle_claims(&priced, &left, &middle, &[]),
+            [None, None]
+        );
+    }
+
+    #[test]
+    fn a_middle_label_on_its_own_row_is_a_rival_and_one_beside_the_anchor_is_not() {
+        let dets = half_row_lean_summary();
+        // `Deposit (DEP)` is closer to the 0.20 than `Total` is.
+        assert_eq!(summary_middle_claims(&dets, &[10], &[11, 12], &[]), [None]);
+        // Without it, `Total` would reserve the deposit amount.
+        assert_eq!(summary_middle_claims(&dets, &[10], &[11], &[]), [Some(11)]);
+        // A `$` printed beside the anchor, on its own row, is not a label of
+        // another row and does not veto the anchor's amount.
+        let aligned = vec![
+            det("TOTAL", 100.0, 200.0),
+            det("$", 600.0, 203.0),
+            det("10.00", 650.0, 206.0),
+        ];
+        assert_eq!(
+            summary_middle_claims(&aligned, &[0], &[1, 2], &[]),
+            [Some(2)]
         );
     }
 
