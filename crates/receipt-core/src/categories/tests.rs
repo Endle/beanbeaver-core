@@ -35,6 +35,20 @@ fn public_classifier_categorizes_real_receipt_items() {
         ("WTRMLN SEEDLESS", "Expenses:Food:Grocery:Fruit"),
         // ...without dragging actual water out of the drinks rule.
         ("SPRING WATER 24PK", "Expenses:Food:Grocery:Drink"),
+        // juice — the Loblaw column cuts the names and prints no JUICE; the
+        // bare ORANGE (fruit) claimed the orange drink.
+        (
+            "05641250304 ALLENS FRT PNCH MRJ",
+            "Expenses:Food:Grocery:Drink:Juice",
+        ),
+        (
+            "05641250320 ALLENS ORANGE C MRJ",
+            "Expenses:Food:Grocery:Drink:Juice",
+        ),
+        (
+            "04850001835 TROP NO PULP JUI MRJ",
+            "Expenses:Food:Grocery:Drink:Juice",
+        ),
         // dairy — Neilson TruTaste milk matched no rule at all and fell
         // through to FIXME. TRUTASTE carries the match because the brand
         // token is what OCR mangles ("NLSN" -> "WLSN"/"HLSN"), not this.
