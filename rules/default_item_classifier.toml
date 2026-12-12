@@ -242,8 +242,9 @@ exact_only = false
 # Eggs, labelled as such under dairy. Tag-only, like the milk rule: the path has
 # no account, so this claims nothing and eggs still book to Dairy. The keywords
 # repeat every rule that identifies an egg — EGG/EGGS above, Loblaw's
-# "NN MED WHT OVWRP" carton (`no_name_med_wht_ovwrp_eggs`) and quail eggs
-# (`quail_eggs`), which never print a readable EGG.
+# "NN MED WHT OVWRP" carton (`no_name_med_wht_ovwrp_eggs`), its "GRD A LARGE"
+# carton (`grade_a_large_eggs`) and quail eggs (`quail_eggs`), which never print
+# a readable EGG.
 #
 # Declared here, straight after the dairy rule and ahead of every other food
 # rule, because the app labels an item by its LAST tag and tags union in file
@@ -252,7 +253,7 @@ exact_only = false
 # label; on a plain egg line nothing follows, so "Egg" is last.
 [[rules]]
 id = "egg_tag"
-keywords = ["EGG", "EGGS", "MED WHT OVWRP", "MED WHT OUWRP", "QUAIL"]
+keywords = ["EGG", "EGGS", "MED WHT OVWRP", "MED WHT OUWRP", "GRD A LARGE", "QUAIL"]
 tags = ["grocery/dairy/egg"]
 priority = 0
 exact_only = false
@@ -1040,6 +1041,25 @@ priority = 0
 exact_only = false
 
 [[rules]]
+id = "oat_zero_dairy"
+# An unsweetened oat drink sold as "OAT ZERO" is a plant milk, and it books
+# with milk under Dairy, as SWEETENED SOYA does (decided 2026-12-12). The bare
+# ZERO above caught it and filed it as Coca-Cola. The longer keyword outranks
+# ZERO, but tags union across every rule that matched, so the Coca-Cola tag
+# (the app's label) would stay. `remove_tags` drops it.
+#
+# Exact-only, with the OCR spelling listed beside the real one: OCR read this
+# line's O as a zero, and the No Name egg rule lists its V-for-U misread the
+# same way. A fuzzy match would be dangerous here: `remove_tags` applies
+# whenever the rule matches, even when it loses on rank, so a fuzzy hit on a
+# COKE ZERO or SPRITE ZERO line would strip that line's Coca-Cola tag.
+keywords = ["OAT ZERO", "0AT ZERO"]
+tags = ["grocery/dairy"]
+remove_tags = ["grocery/drink/cocacola"]
+priority = 0
+exact_only = true
+
+[[rules]]
 id = "legacy_0038"
 keywords = ["MANDARINS"]
 tags = ["grocery/fruit"]
@@ -1631,6 +1651,19 @@ id = "no_name_med_wht_ovwrp_eggs"
 # — including a real "EGGS" keyword if the friendly line is present — wins
 # first. Verified against the corpus: these keywords match nothing else.
 keywords = ["MED WHT OVWRP", "MED WHT OUWRP"]
+tags = ["grocery/dairy"]
+priority = -80
+exact_only = false
+
+[[rules]]
+id = "grade_a_large_eggs"
+# Loblaw prints a branded carton of eggs by its Canadian grade and size alone:
+# "GRD A LARGE" (Grade A, Large). As with the No Name carton above, the word
+# EGG never appears, so the egg vocabulary cannot reach the line, and it fell
+# through to Expenses:FIXME. The whole phrase is kept: "GRD A" alone is also how
+# a Grade A chicken would print. Same negative priority as the No Name rule:
+# anything more specific on the line wins first.
+keywords = ["GRD A LARGE"]
 tags = ["grocery/dairy"]
 priority = -80
 exact_only = false

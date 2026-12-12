@@ -1254,7 +1254,12 @@ mod tests {
         );
         // Eggs end on their own "egg" tag (the app's label) and still book to
         // Dairy — including Loblaw's carton line, which never prints EGG.
-        for eggs in ["XL EGGS", "NN MED WHT OUWRP", "LA - Quail Eggs"] {
+        for eggs in [
+            "XL EGGS",
+            "NN MED WHT OUWRP",
+            "GRD A LARGE MRJ",
+            "LA - Quail Eggs",
+        ] {
             let classified = crate::categories::classify_item(eggs, &layers.category_rules);
             assert_eq!(
                 classified.tags.last().map(String::as_str),
@@ -1274,6 +1279,13 @@ mod tests {
                 .last()
                 .map(String::as_str),
             Some("grocery/bakery")
+        );
+        // An oat drink books to Dairy and drops the Coca-Cola tag that the
+        // bare ZERO keyword also matched; otherwise that tag would stay the
+        // app's label on a Dairy line.
+        assert_eq!(
+            crate::categories::classify_item("EAR0 0AT ZERO", &layers.category_rules).tags,
+            vec!["grocery", "grocery/dairy"]
         );
         // An unrecognized line classifies to no tags rather than a guess.
         assert!(

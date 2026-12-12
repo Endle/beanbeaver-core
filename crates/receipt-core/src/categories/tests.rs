@@ -47,6 +47,14 @@ fn public_classifier_categorizes_real_receipt_items() {
         ("NN MED WHT OVWRP MRJ", "Expenses:Food:Grocery:Dairy"),
         ("NN MED WHT OUWRP MRJ", "Expenses:Food:Grocery:Dairy"),
         ("IN MED WHT O OUWRP", "Expenses:Food:Grocery:Dairy"),
+        // ...and a branded carton prints only its grade and size.
+        ("GRD A LARGE MRJ", "Expenses:Food:Grocery:Dairy"),
+        // dairy — an oat drink is a plant milk. The drinks rule's bare ZERO
+        // filed "OAT ZERO" as Coca-Cola; OCR reads the O as a zero.
+        ("EARO OAT ZERO RQ", "Expenses:Food:Grocery:Dairy"),
+        ("EAR0 0AT ZERO", "Expenses:Food:Grocery:Dairy"),
+        // ...while a ZERO soda stays a Coca-Cola product.
+        ("SPRITE ZERO", "Expenses:Food:Grocery:Drink:CocaCola"),
         // seasoning
         (
             "SAPORITO FOODS CORN OIL 2.84L",
