@@ -176,6 +176,12 @@ display = "Discount"
 path = "deposit"
 display = "Deposit"
 
+# A root of its own, like `deposit`: a charity donation rung up at the till is
+# not a product, and not a property of anything bought alongside it.
+[[tags]]
+path = "donation"
+display = "Donation"
+
 [[tags]]
 path = "household"
 display = "Household"
@@ -312,3 +318,6 @@ display = "Membership"
 # its product files with the product instead, and why an asset account is a
 # defensible override here.
 "deposit" = "Expenses:Deposit"
+# A till donation is money given away, so it claims an account of its own rather
+# than reading as Expenses:FIXME.
+"donation" = "Expenses:Donation"
