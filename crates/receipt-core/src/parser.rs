@@ -1287,6 +1287,19 @@ mod tests {
             crate::categories::classify_item("EAR0 0AT ZERO", &layers.category_rules).tags,
             vec!["grocery", "grocery/dairy"]
         );
+        // A fuzzy match that loses the account still adds its tags, and the
+        // last tag is the app's label: CAN0LA fuzzed onto CANDLE (Supply) and
+        // CLEMENTINE onto LENTIL (Staple) until both keywords went exact-only.
+        for (line, tags) in [
+            ("NN CAN0LA OIL MRJ", vec!["grocery", "grocery/staple"]),
+            ("CLEMENTINE 4LB MRJ", vec!["grocery", "grocery/fruit"]),
+        ] {
+            assert_eq!(
+                crate::categories::classify_item(line, &layers.category_rules).tags,
+                tags,
+                "{line}"
+            );
+        }
         // An unrecognized line classifies to no tags rather than a guess.
         assert!(
             crate::categories::classify_item("ZZQW UNKNOWN ITEM", &layers.category_rules)

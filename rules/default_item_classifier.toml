@@ -87,7 +87,14 @@
 #   BALLOO, XMAS, WREATH (decoration) are short or truncated, and every one of
 #           them has a neighbour above: BALLOT, XMAS's own three-letter tail,
 #           BREATH. They only ever appear literally.
-exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO", "BACKPACK", "BREATH", "BALLOO", "XMAS", "WREATH"]
+#   CANDLE  (household, legacy_0029) fuzzy-matched "NN CAN0LA OIL": with the
+#           OCR zero read as a D, CAN0LA shares four of CANDLE's five bigrams.
+#           CANOLA OIL still won the account (Staple), but tags union and the
+#           app labels a line by its last tag, so the oil showed as Supply.
+#   LENTIL  (staple, legacy_0017) shares four of its five bigrams with
+#           "CLEMENTINE" (LE, EN, NT, TI) and labelled the fruit Staple the same
+#           way: it lost the account and kept its tag. Both words print in full.
+exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO", "BACKPACK", "BREATH", "BALLOO", "XMAS", "WREATH", "CANDLE", "LENTIL"]
 
 # BRANDS — text that names the maker, blanked out before any keyword is matched.
 #
@@ -765,7 +772,14 @@ id = "legacy_0025"
 # as Fruit. The compound wins outright. Corpus: foody_mart 2026-10-14 $156.72
 # ("Mr. Kon - Peach Juice", 康師傅水蜜桃飲品 500ml, twice) and no_frills
 # 2026-03-10 $60.90 ("FRT MANGO JUICE").
-keywords = ["ORANGE JUICE", "APPLE JUICE", "GRAPE JUICE", "PEACH JUICE", "MANGO JUICE", "FRUIT PUNCH", "CRANBERRY", "LEMONADE", "SMOOTHIE", "JUICE", "JCE", "CRAN", "V8", "PC OJ"]
+#
+# The Loblaw column cuts more juice names than JCE and CRAN, and these three
+# print no JUICE either: "ALLENS FRT PNCH" (fruit punch), "ALLENS ORANGE C" (an
+# orange drink, which the bare ORANGE filed as Fruit; the compound outranks it
+# like ORANGE JUICE does) and "TROP NO PULP JUI" (orange juice, its JUICE cut to
+# JUI). Not the bare brands: Allen's also sells vinegar, and TROP is the start
+# of TROPICAL. Corpus: no_frills 2026-12-06 $28.43.
+keywords = ["ORANGE JUICE", "APPLE JUICE", "GRAPE JUICE", "PEACH JUICE", "MANGO JUICE", "FRUIT PUNCH", "FRT PNCH", "ALLENS ORANGE", "NO PULP", "CRANBERRY", "LEMONADE", "SMOOTHIE", "JUICE", "JCE", "CRAN", "V8", "PC OJ"]
 tags = ["grocery/drink/juice"]
 priority = 0
 exact_only = false
