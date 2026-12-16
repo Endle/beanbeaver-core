@@ -438,6 +438,11 @@ mod tests {
             "CITY, ON",
             "1, 9811",
             "奶茶",
+            // a parenthesis anywhere but the last cent place is punctuation
+            "(2.0)",
+            "2.00)",
+            "20)",
+            "ITEM 2.0)",
         ] {
             assert_eq!(crate::common::normalize_amount_ocr(text), text);
         }
@@ -445,9 +450,28 @@ mod tests {
             ("$4, 99H", "$4.99H"),
             ("-4,99", "-4.99"),
             ("4,99-", "4.99-"),
+            ("2.0)", "2.00"),
+            ("$12.5)", "$12.50"),
         ] {
             assert_eq!(crate::common::normalize_amount_ocr(text), expected);
         }
+    }
+
+    #[test]
+    fn a_zero_cut_in_half_by_the_printer_still_prices_its_line() {
+        let doc = transform(page(
+            vec![
+                rect(20.0, 100.0, 300.0, 130.0, "FIRST ITEM", 0.99),
+                rect(800.0, 100.0, 900.0, 130.0, "2.0)", 0.93),
+                rect(20.0, 140.0, 300.0, 170.0, "SECOND ITEM", 0.99),
+                rect(800.0, 140.0, 900.0, 170.0, "4.0)", 0.85),
+            ],
+            1000,
+            500,
+            0,
+        ));
+        let lines: Vec<&str> = doc.lines.iter().map(|line| line.text.as_str()).collect();
+        assert_eq!(lines, ["FIRST ITEM 2.00", "SECOND ITEM 4.00"]);
     }
 
     /// Axis-aligned rectangle detection in padded-image pixels (4 CW points),

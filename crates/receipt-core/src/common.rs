@@ -5,8 +5,21 @@ use std::sync::OnceLock;
 /// Do this before row claims: a quantity annotation must be able to compare
 /// its extension with `2, 49`, just as it can with `2.49`. Three fractional
 /// digits, prose and bare integers remain untouched.
+///
+/// A closing parenthesis in the last cent place is a zero whose left half never
+/// printed: a dead strip in a thermal print head blanks the same column on
+/// every line, and the right half of a `0` is a `)`. Without this the box is
+/// not an amount, so its line loses its price and is dropped. Blanking that
+/// column on intact receipts, 74 of the 81 digits read as `)` were zeros. The
+/// rest were a 9 or a 6, so a wrong repair is at most nine cents out, and the
+/// items then no longer add up to the subtotal, which is already reported.
 pub(crate) fn normalize_amount_ocr(text: &str) -> String {
     static RE: OnceLock<Regex> = OnceLock::new();
+    static CUT_ZERO: OnceLock<Regex> = OnceLock::new();
+    let cut_zero = CUT_ZERO.get_or_init(|| Regex::new(r"^\s*(\$?-?\d+\.\d)\)\s*$").unwrap());
+    if let Some(amount) = cut_zero.captures(text) {
+        return format!("{}0", &amount[1]);
+    }
     RE.get_or_init(|| Regex::new(r"^\s*(\$?-?\d+)[.,]\s*(\d{2})([A-Za-z]?-?)\s*$").unwrap())
         .replace(text, "$1.$2$3")
         .into_owned()

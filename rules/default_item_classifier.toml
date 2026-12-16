@@ -552,6 +552,16 @@ tags = ["grocery/frozen"]
 priority = 10
 exact_only = true
 
+# President's Choice's eight-vegetable cocktail, the store brand of V8. The line
+# prints nothing else that says it is a drink. Exact-only, because it is too short
+# and generic to match loosely.
+[[rules]]
+id = "pc_8_vegetable_cocktail"
+keywords = ["PC 8 VEG"]
+tags = ["grocery/drink/juice"]
+priority = 0
+exact_only = true
+
 [[rules]]
 id = "legacy_0013"
 keywords = ["ROTISSERIE CHICKEN", "PREPARED MEAL", "DELI MEAL", "READY TO EAT", "HEAT AND SERVE", "MEAL KIT"]
@@ -800,7 +810,10 @@ id = "legacy_0025"
 # like ORANGE JUICE does) and "TROP NO PULP JUI" (orange juice, its JUICE cut to
 # JUI). Not the bare brands: Allen's also sells vinegar, and TROP is the start
 # of TROPICAL. Corpus: no_frills 2026-12-06 $28.43.
-keywords = ["ORANGE JUICE", "APPLE JUICE", "GRAPE JUICE", "PEACH JUICE", "MANGO JUICE", "FRUIT PUNCH", "FRT PNCH", "ALLENS ORANGE", "NO PULP", "CRANBERRY", "LEMONADE", "SMOOTHIE", "JUICE", "JCE", "CRAN", "V8", "PC OJ"]
+#
+# "TOMATO JUICE" is the PEACH JUICE case with a vegetable: TOMATO (6) outranks
+# JUICE (5), so the drink filed as Vegetable.
+keywords = ["ORANGE JUICE", "APPLE JUICE", "GRAPE JUICE", "PEACH JUICE", "MANGO JUICE", "TOMATO JUICE", "FRUIT PUNCH", "FRT PNCH", "ALLENS ORANGE", "NO PULP", "CRANBERRY", "LEMONADE", "SMOOTHIE", "JUICE", "JCE", "CRAN", "V8", "PC OJ"]
 tags = ["grocery/drink/juice"]
 priority = 0
 exact_only = false
