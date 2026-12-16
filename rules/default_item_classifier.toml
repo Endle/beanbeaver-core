@@ -94,7 +94,16 @@
 #   LENTIL  (staple, legacy_0017) shares four of its five bigrams with
 #           "CLEMENTINE" (LE, EN, NT, TI) and labelled the fruit Staple the same
 #           way: it lost the account and kept its tag. Both words print in full.
-exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO", "BACKPACK", "BREATH", "BALLOO", "XMAS", "WREATH", "CANDLE", "LENTIL"]
+#   ROOT BEER (cocacola, legacy_0024) is listed for the truncated-name stage
+#           (`categories/prefix.rs`), not the fuzzy one. That stage reads the end
+#           of a full-width line as a cut keyword, and ROOT is a whole word that
+#           ends plenty of vegetables: "Captain Stag - Lotus Root" is exactly the
+#           25 columns Foody Mart prints, and was completed to ROOT BEER and
+#           filed as Coca-Cola. Exact-only keywords never win there. Refusing
+#           every whole-word tail instead was measured and rejected: it fixed
+#           nothing else and lost six correct lines ("... Imitation" crab x5,
+#           "... Soft" drink).
+exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO", "BACKPACK", "BREATH", "BALLOO", "XMAS", "WREATH", "CANDLE", "LENTIL", "ROOT BEER"]
 
 # BRANDS — text that names the maker, blanked out before any keyword is matched.
 #
@@ -531,6 +540,18 @@ tags = ["grocery/frozen"]
 priority = 10
 exact_only = true
 
+# Captain Stag's "Lotus Root" is not the vegetable: the Chinese line under it
+# reads 薺菜魚糜藕夾, a frozen lotus-root sandwich stuffed with fish paste, rung up
+# under `&& 06-Frozen`. Keyed on brand and product together, because the Latin
+# print alone is also what a fresh lotus root would say. Corpus: foody_mart
+# 2026-12-03 $12.17.
+[[rules]]
+id = "captain_stag_lotus_sandwich"
+keywords = ["CAPTAIN STAG LOTUS ROOT"]
+tags = ["grocery/frozen"]
+priority = 10
+exact_only = true
+
 [[rules]]
 id = "legacy_0013"
 keywords = ["ROTISSERIE CHICKEN", "PREPARED MEAL", "DELI MEAL", "READY TO EAT", "HEAT AND SERVE", "MEAL KIT"]
@@ -911,6 +932,25 @@ keywords = ["MILK TEA", "BUBBLE TEA"]
 tags = ["grocery/drink"]
 priority = 1
 exact_only = false
+
+[[rules]]
+id = "ice_red_tea"
+# 冰紅茶, a sweetened black tea sold by the bottle. Foody Mart prints Master
+# Kong's 2L as "Mr. Kon - Ice Red Tea" -- ICE, not ICED, so ICED TEA
+# (legacy_0027) missed it and the bare TEA of legacy_0026 filed it with the
+# loose-leaf teas under Coffee. A ready-to-drink tea books to Drink, as ICED TEA
+# and LEMON TEA do.
+#
+# The longer keyword wins the account, but tags union across every rule that
+# matched, so `remove_tags` drops TEA's Coffee tag, which the app would otherwise
+# show as the label. Exact-only for the reason `oat_zero_dairy` is: `remove_tags`
+# applies even when the rule loses on rank. Corpus: foody_mart 2026-11-27 $29.43
+# and 2026-12-03 $12.17.
+keywords = ["ICE RED TEA"]
+tags = ["grocery/drink"]
+remove_tags = ["grocery/drink/coffee"]
+priority = 0
+exact_only = true
 
 [[rules]]
 id = "roar_sku_drink"

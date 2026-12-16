@@ -163,6 +163,7 @@ fn public_classifier_categorizes_real_receipt_items() {
             "Expenses:Food:Grocery:Drink",
         ),
         ("TY - Lemon Tea", "Expenses:Food:Grocery:Drink"),
+        ("Mr. Kon - Ice Red Tea", "Expenses:Food:Grocery:Drink"),
         // coffee
         ("108934 RAINFOREST", "Expenses:Food:Grocery:Drink:Coffee"),
         ("599010 LAVAZZA 1KG", "Expenses:Food:Grocery:Drink:Coffee"),
