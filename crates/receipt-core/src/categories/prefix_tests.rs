@@ -80,6 +80,36 @@ exact_only = true
     );
 }
 
+/// ROOT is a whole word that ends real vegetable names, so a full-width line
+/// ending in it must not be completed to ROOT BEER.
+#[test]
+fn prefix_does_not_complete_a_trailing_root_to_root_beer() {
+    for description in ["Example Brand - Lotus Root", "Example - Fresh Burdock Root"] {
+        let (item, matches) = scanned(description);
+        assert!(item.account.is_none(), "{description}: {item:?}");
+        assert!(matches.is_empty(), "{description}: {matches:?}");
+    }
+    // The keyword still matches where the line prints it.
+    let (_, matches) = scanned("Example - Diet Root Beer");
+    assert!(matches
+        .iter()
+        .any(|m| m.matched_keyword == "ROOT BEER" && m.is_exact));
+    // A known stuffed, frozen product, named on the print by its ingredient.
+    let (item, _) = scanned("Captain Stag - Lotus Root");
+    assert_eq!(item.tag_path.as_deref(), Some("grocery/frozen"));
+    assert_eq!(item.tags, ["grocery", "grocery/frozen"]);
+}
+
+/// A bottled tea is a drink, and shows no Coffee label from the bare TEA rule.
+#[test]
+fn ice_red_tea_is_a_drink_and_loose_tea_is_not() {
+    let (item, _) = scanned("Mr. Kon - Ice Red Tea");
+    assert_eq!(item.tag_path.as_deref(), Some("grocery/drink"));
+    assert_eq!(item.tags, ["grocery", "grocery/drink"]);
+    let (item, _) = scanned("RED TEA BAG 100");
+    assert_eq!(item.tag_path.as_deref(), Some("grocery/drink/coffee"));
+}
+
 #[test]
 fn prefix_does_not_touch_existing_accounts_tags_or_labels() {
     let layers = &RuleBook::bundled().layers().category_rules;

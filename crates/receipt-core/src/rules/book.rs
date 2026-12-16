@@ -787,9 +787,10 @@ tags = ["grocery/dairy"]
 
     /// Only named false-ingredient collisions subtract tags, plus one species
     /// veto: a named cephalopod drops the shrimp tag that the BLACK TIE brand
-    /// keyword gives every line it is on, and one product veto: an oat drink
-    /// drops the Coca-Cola tag that the bare ZERO keyword gives it. Keep all
-    /// other bundled rules additive, including products that really contain a
+    /// keyword gives every line it is on, and two product vetoes: an oat drink
+    /// drops the Coca-Cola tag that the bare ZERO keyword gives it, and a bottled
+    /// ice red tea drops the Coffee tag that the bare TEA keyword gives it. Keep
+    /// all other bundled rules additive, including products that really contain a
     /// filling.
     #[test]
     fn bundled_subtraction_is_limited_to_false_ingredient_names() {
@@ -800,6 +801,7 @@ tags = ["grocery/dairy"]
                 Some("oyster_mushroom_vegetable") => &["grocery/seafood", "grocery/seafood/shrimp"],
                 Some("cephalopod_seafood") => &["grocery/seafood/shrimp"],
                 Some("oat_zero_dairy") => &["grocery/drink/cocacola"],
+                Some("ice_red_tea") => &["grocery/drink/coffee"],
                 _ => &[],
             };
             assert_eq!(rule.remove_tags, expected, "{:?}", rule.id);
