@@ -182,11 +182,15 @@ fn public_classifier_categorizes_real_receipt_items() {
         // juice beats the fruit it is made from
         ("Mr. Kon - Peach Juice", "Expenses:Food:Grocery:Drink:Juice"),
         ("FRT MANGO JUICE", "Expenses:Food:Grocery:Drink:Juice"),
+        // ...and the vegetable
+        ("NN TOMATO JUICE", "Expenses:Food:Grocery:Drink:Juice"),
+        ("PC 8 VEG", "Expenses:Food:Grocery:Drink:Juice"),
         // staple
         ("LHL - Malatang Slightly S", "Expenses:Food:Grocery:Staple"),
         ("NX - Dried Sweet Potato V", "Expenses:Food:Grocery:Staple"),
         // ...but the produce itself is untouched
         ("Sweet Potato", "Expenses:Food:Grocery:Vegetable"),
+        ("TOMATO GRAPE", "Expenses:Food:Grocery:Vegetable"),
         // Jin Tian's truncated wonton / dumplings, with and without the dash
         (
             "Jin Tian - Jumbo Shrimp C",
