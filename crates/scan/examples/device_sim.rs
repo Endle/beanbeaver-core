@@ -135,7 +135,11 @@ fn main() {
         .collect();
 
     if export_ocr {
-        run_export_ocr(engine.as_mut().expect("engine for export-ocr"), &path);
+        run_export_ocr(
+            engine.as_mut().expect("engine for export-ocr"),
+            today,
+            &path,
+        );
         return;
     }
 
@@ -307,7 +311,11 @@ fn run_probdump(models: &Path, img_path: &Path, outdir: &Path) {
 /// that is six minor versions from the one that recorded it. This exists because
 /// there was previously no way to seed a case at all without `bb serve` — the
 /// deprecated desktop OCR path — and refuses to overwrite for the same reason.
-fn run_export_ocr(engine: &mut OcrEngine, path: &Path) {
+///
+/// What is written is what the parse was built from, not the first OCR pass: a
+/// page `scan` read a second time (see `scan::second_read`) is frozen as that
+/// second read, or the cached case would replay a page the app threw away.
+fn run_export_ocr(engine: &mut OcrEngine, today: Date, path: &Path) {
     let jpgs = collect_or_exit(path, "--export-ocr", &[]);
     for jpg in &jpgs {
         let out = jpg.with_extension("ocr.json");
@@ -318,14 +326,25 @@ fn run_export_ocr(engine: &mut OcrEngine, path: &Path) {
         let img = image::open(jpg).expect("decode image").to_rgb8();
         let padded = resize_and_pad(&img);
         let (width, height) = (padded.width(), padded.height());
-        let dets = engine.recognize_image(&padded).expect("detect");
+        let dets = process_image(
+            engine,
+            &img,
+            "export",
+            today,
+            "Liabilities:CreditCard:PENDING",
+            "CAD",
+            "Expenses:Tax:HST",
+            None,
+        )
+        .expect("process_image")
+        .detections;
         let detections: Vec<Value> = dets
             .iter()
             .map(|d| {
                 let quad: Vec<Value> = d
                     .points
                     .iter()
-                    .map(|p| serde_json::json!([p[0], p[1]]))
+                    .map(|p| serde_json::json!([p.0, p.1]))
                     .collect();
                 serde_json::json!([quad, [d.text, d.confidence]])
             })
