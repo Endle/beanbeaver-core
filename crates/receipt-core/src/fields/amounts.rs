@@ -547,7 +547,8 @@ pub(super) fn re_tax_rate_breakdown() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"(HST|GST|PST|QST)\s*\d{1,2}(\.\d+)?\s*%").unwrap())
 }
 
-/// The tax as the receipt printed it, and the tax after [`reconcile_tax`].
+/// The tax as the receipt printed it, and the tax after [`reconcile_tax`] and
+/// [`derive_unread_tax`].
 ///
 /// Both readings, because a repair the caller cannot see is a repair nobody can
 /// audit: the parser compares them and reports the difference. `printed` is what
@@ -560,9 +561,14 @@ pub struct TaxReading {
 impl TaxReading {
     /// True when [`reconcile_tax`] replaced the printed reading with a derived
     /// one. A `None` printed reading is not a repair — there was nothing to
-    /// contradict.
+    /// contradict; see [`TaxReading::was_derived`].
     pub fn was_repaired(&self) -> bool {
         self.printed_cents.is_some() && self.cents != self.printed_cents
+    }
+
+    /// True when [`derive_unread_tax`] supplied an amount no row yielded.
+    pub fn was_derived(&self) -> bool {
+        self.printed_cents.is_none() && self.cents.is_some()
     }
 }
 
@@ -592,7 +598,8 @@ impl SummaryReading {
 pub fn extract_summary_reconciled(lines: &[String], total: i64) -> SummaryReading {
     let printed_subtotal_cents = extract_subtotal(lines);
     let printed_tax_cents = extract_tax(lines);
-    let tax_cents = reconcile_tax(printed_tax_cents, printed_subtotal_cents, total);
+    let tax_cents = reconcile_tax(printed_tax_cents, printed_subtotal_cents, total)
+        .or_else(|| derive_unread_tax(lines, printed_subtotal_cents, total));
 
     match reconcile_summary_shift(lines, printed_subtotal_cents, tax_cents, total) {
         Some((subtotal, tax)) => SummaryReading {
@@ -612,6 +619,61 @@ pub fn extract_summary_reconciled(lines: &[String], total: i64) -> SummaryReadin
             printed_subtotal_cents,
         },
     }
+}
+
+/// The tax of a receipt that prints a tax row whose amount OCR never read.
+///
+/// The Bestco/Foody/Asia Food Mart POS prints its summary amounts in a condensed
+/// font at about half the label pitch. The labels survive, but the detector
+/// either drops the `HST` and `hst5%` amounts or boxes the two together and
+/// reads `5.1`, which is no amount. With the subtotal and total both read, the
+/// identity [`reconcile_tax`] relies on still names the tax; without this the
+/// whole tax reached the ledger as an unaccounted FIXME.
+///
+/// The printed label is the evidence. A gap between subtotal and total is not
+/// enough by itself: it can as easily be a deposit, a fee or a misread total.
+/// For the same reason this refuses when any *other* row of the block carries an
+/// amount (`DEPOSIT 0.20`), because the gap is then not the tax alone.
+pub(super) fn derive_unread_tax(
+    lines: &[String],
+    subtotal: Option<i64>,
+    total: i64,
+) -> Option<i64> {
+    let subtotal = subtotal.filter(|&cents| cents > 0)?;
+    let mut labelled = false;
+    for line in summary_window(lines)? {
+        let line_upper = line.to_ascii_uppercase();
+        if line_upper.contains("TAXED") || line_upper.contains("TAXABLE") {
+            continue;
+        }
+        if re_tax_tokens().is_match(&line_upper) {
+            labelled = true;
+        } else if extract_price_from_line(line).is_some() {
+            return None;
+        }
+    }
+    let derived = total - subtotal;
+    let ceiling = (subtotal as f64 * TAX_PLAUSIBLE_MAX_FRAC) as i64;
+    (labelled && derived > 0 && derived <= ceiling).then_some(derived)
+}
+
+/// The rows between the last subtotal label and the grand total that follows
+/// it: the only place a tax row is a component of the total rather than a
+/// restatement of it. See [`sum_summary_block_tax_rows`].
+fn summary_window(lines: &[String]) -> Option<&[String]> {
+    let subtotal_idx = lines.iter().rposition(|line| {
+        let line_upper = line.to_ascii_uppercase();
+        re_subtotal_label().is_match(&line_upper) || line_upper.contains("SUB TOTAL")
+    })?;
+    let rows = &lines[subtotal_idx + 1..];
+    // "AFTER TAX" ends the window on its own: OCR mangles the word "Total"
+    // often enough ("lotal after Tax 163.95") that the label alone cannot be
+    // relied on to mark the grand total.
+    let end = rows.iter().position(|line| {
+        let line_upper = line.to_ascii_uppercase();
+        line_upper.contains("TOTAL") || line_upper.contains("AFTER TAX")
+    });
+    Some(&rows[..end.unwrap_or(rows.len())])
 }
 
 /// Sum of the tax rows printed between the subtotal and the total.
@@ -640,20 +702,9 @@ pub fn extract_summary_reconciled(lines: &[String], total: i64) -> SummaryReadin
 /// the grand total in both layouts (`Total after Tax`, `**** TOTAL`). That also
 /// keeps the header's `HST#…RT0001` registration number out of the sum.
 pub(super) fn sum_summary_block_tax_rows(lines: &[String]) -> Option<i64> {
-    let subtotal_idx = (0..lines.len()).rev().find(|&idx| {
-        let line_upper = lines[idx].to_ascii_uppercase();
-        re_subtotal_label().is_match(&line_upper) || line_upper.contains("SUB TOTAL")
-    })?;
-
     let mut amounts = Vec::new();
-    for line in &lines[subtotal_idx + 1..] {
+    for line in summary_window(lines)? {
         let line_upper = line.to_ascii_uppercase();
-        // "AFTER TAX" ends the window on its own: OCR mangles the word "Total"
-        // often enough ("lotal after Tax 163.95") that the label alone cannot be
-        // relied on to mark the grand total.
-        if line_upper.contains("TOTAL") || line_upper.contains("AFTER TAX") {
-            break;
-        }
         if line_upper.contains("TAXED") || line_upper.contains("TAXABLE") {
             continue;
         }

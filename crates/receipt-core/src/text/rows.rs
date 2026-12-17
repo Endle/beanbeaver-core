@@ -270,7 +270,8 @@ pub(super) fn looks_like_onsale_marker(text: &str) -> bool {
         .chars()
         .filter(|ch| ch.is_ascii_alphanumeric())
         .collect();
-    Regex::new(r"(?:[A-Z0-9]{0,3})?ONSAL[E]?$")
+    // `SAIE`: a faded L read as I.
+    Regex::new(r"(?:[A-Z0-9]{0,3})?ONSA(?:LE?|IE)$")
         .unwrap()
         .is_match(&compact)
 }

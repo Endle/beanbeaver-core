@@ -165,7 +165,10 @@ pub(super) fn looks_like_onsale_marker(text: &str) -> bool {
         .chars()
         .filter(|ch| ch.is_ascii_alphanumeric())
         .collect();
-    if compact.ends_with("ONSALE") || compact.ends_with("ONSAL") {
+    if ["ONSALE", "ONSAL", "ONSAIE"]
+        .iter()
+        .any(|marker| compact.ends_with(marker))
+    {
         let prefix_len = compact.len().saturating_sub(6);
         return prefix_len <= 3;
     }

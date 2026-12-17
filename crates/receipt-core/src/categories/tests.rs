@@ -15,6 +15,12 @@ fn public_classifier_categorizes_real_receipt_items() {
     let cases: &[(&str, &str)] = &[
         ("Asahi - Mitsuya Cider Can", "Expenses:Food:Grocery:Drink"),
         ("Apple Cider", "Expenses:Food:AlcoholicBeverage"),
+        // staple — instant noodles whose cut "Cilan" completed to CILANTRO.
+        ("*Samyang MEP Chicken Cilan", "Expenses:Food:Grocery:Staple"),
+        // snacks — the dry-noodle snack, as printed and as OCR read it.
+        ("Gemez Enaak Extra Dry Noo", "Expenses:Food:Grocery:Snacks"),
+        ("Games Enaak Extra Dry Noo", "Expenses:Food:Grocery:Snacks"),
+        ("*Fresh Nai Yu Miu", "Expenses:Food:Grocery:Vegetable"),
         ("Oyster Mushroom (L)", "Expenses:Food:Grocery:Vegetable"),
         ("Star Aniseed", "Expenses:Food:Grocery:Seasoning"),
         ("Star Anise", "Expenses:Food:Grocery:Seasoning"),

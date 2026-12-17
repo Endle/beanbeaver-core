@@ -103,7 +103,7 @@
 #           every whole-word tail instead was measured and rejected: it fixed
 #           nothing else and lost six correct lines ("... Imitation" crab x5,
 #           "... Soft" drink).
-exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO", "BACKPACK", "BREATH", "BALLOO", "XMAS", "WREATH", "CANDLE", "LENTIL", "ROOT BEER"]
+exact_only_keywords = ["DANDAN", "GINGER", "PRESERVED VEG", "JCE", "CRAN", "TPD", "ORANGE", "POCKY", "SMOOTHIE", "FRESH SMOOTH TO", "BLACK TEA", "BLACK TIGER", "BLACK TIE", "OKAR", "FACE CREAM", "EYE CREAM", "DAY CREAM", "ORION", "FANT", "OREO", "TDR", "MOCHI IC", "PIXIAN", "MIXED NOO", "BACKPACK", "BREATH", "BALLOO", "XMAS", "WREATH", "CANDLE", "LENTIL", "ROOT BEER", "ENAAK"]
 
 # BRANDS — text that names the maker, blanked out before any keyword is matched.
 #
@@ -398,7 +398,9 @@ exact_only = false
 id = "legacy_0007"
 # Winter melon is a gourd, not a fruit; it has to outrank the "MELON" keyword
 # in the fruit rule, which the longer literal match does.
-keywords = ["FRESH BABY SHANGHAI", "WINTER MELON"]
+# "NAI YU MIU" is 奶油苗, young milk bok choy, sold by weight; nothing else on
+# the line is a keyword. Corpus: asia_food_mart 2026-12-05 $120.85.
+keywords = ["FRESH BABY SHANGHAI", "WINTER MELON", "NAI YU MIU"]
 tags = ["grocery/vegetable"]
 priority = 0
 exact_only = false
@@ -897,7 +899,13 @@ id = "noodle_brands"
 # Instant Pork Bone N" was taken by PORK, and "TDR -Instant Noodles Bee"
 # already books here. TDR is exact-only (see `exact_only_keywords`). Corpus:
 # asia_food_mart 2026-10-28 $124.78, foody_mart 2026-03-18 $97.05.
-keywords = ["NISSIN", "PROSPER UNITY", "INDOMIE", "NONG SHIM", "NONGSHIM", "TDR"]
+#
+# "SAMYANG" (三养) is "*Samyang MEP Chicken Cilan" (三养香菜鸡汤辣拉面), cut
+# before RAMEN, where the cut "Cilan" completed to CILANTRO and booked the
+# noodles as Seasoning. "*Samyang Buldak Artificial" matched nothing. Samyang
+# also bottles a Buldak sauce; if one is ever scanned it needs its own rule.
+# Corpus: asia_food_mart 2026-12-05 $120.85.
+keywords = ["NISSIN", "PROSPER UNITY", "INDOMIE", "NONG SHIM", "NONGSHIM", "TDR", "SAMYANG"]
 tags = ["grocery/staple"]
 priority = 1
 exact_only = false
@@ -1582,7 +1590,12 @@ exact_only = false
 
 [[rules]]
 id = "legacy_0077"
-keywords = ["NOODLE SNACK", "NOODLS SNACK"]
+# "ENAAK" is Gemez Enaak (韩国小鸡干脆面), a dry noodle eaten as a snack. Foody
+# Mart prints "Gemez Enaak Noodles Snack"; Asia Food Mart cuts it to "Gemez
+# Enaak Extra Dry Noo", and OCR read that as "Games". Exact-only (see
+# `exact_only_keywords`): five letters at priority 80 must not fuzzily take a
+# SNACK or STEAK line. Corpus: asia_food_mart 2026-12-05 $120.85.
+keywords = ["NOODLE SNACK", "NOODLS SNACK", "ENAAK"]
 tags = ["grocery/snacks"]
 priority = 80
 exact_only = false

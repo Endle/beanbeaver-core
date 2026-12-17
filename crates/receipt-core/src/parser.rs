@@ -765,6 +765,17 @@ pub fn parse_receipt(
                 after_item_index: None,
             });
         }
+    } else if tax_reading.was_derived() {
+        if let Some(cents) = tax_reading.cents {
+            warnings.push(ParsedReceiptWarning {
+                kind: ReceiptWarningKind::PriceAutoCorrected,
+                message: format!(
+                    "a tax row is printed but its amount could not be read — using {}, which the receipt's own subtotal and total imply",
+                    Money::from_cents(cents),
+                ),
+                after_item_index: None,
+            });
+        }
     }
 
     warnings.extend(balance_warnings(
@@ -922,6 +933,20 @@ mod tests {
             .iter()
             .all(|w| w.kind == ReceiptWarningKind::PriceAutoCorrected));
         assert_eq!(parsed.warnings.len(), 1);
+    }
+
+    #[test]
+    fn a_tax_taken_from_the_total_is_reported() {
+        let parsed = parse_text(
+            "EXAMPLE SHOP\nBEEF PLATE 11.00\nHOT FOOD 10.00H\nSub Total 21.00\nHST\nhst5%\nTotal after Tax 22.30",
+        );
+        assert_eq!(parsed.tax, Some(Money::from_cents(130)));
+        assert_eq!(parsed.warnings.len(), 1, "{:?}", parsed.warnings);
+        assert_eq!(
+            parsed.warnings[0].kind,
+            ReceiptWarningKind::PriceAutoCorrected
+        );
+        assert!(parsed.warnings[0].message.contains("1.30"));
     }
 
     #[test]
