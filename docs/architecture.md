@@ -164,6 +164,15 @@ detections stay from the first pass. Known dates do not trigger a retry. Timings
 include the extra crop, OCR and parsing work. Cached OCR replay cannot recover
 a timestamp absent from its snapshot.
 
+When the first parse does not add up (items to the subtotal, subtotal and tax to
+the total) and the page has print showing through from the back of the paper,
+`scan` whitens the ghosts and runs the whole pass again. `ocr_paddle::show_through`
+answers whether the ghosts are there, from pixels alone. `scan` decides whether
+to look and which read to keep, because both depend on the parse. The second read
+replaces the first only when its own figures reconcile. Receipts whose first read
+adds up never pay for the check. Cached OCR replay cannot repeat this either:
+`device_sim --export-ocr` freezes whichever read the parse used.
+
 Whole-pipeline diagnostics and tests live here because they need both halves:
 `examples/device_sim.rs`, `tests/public_live_e2e.rs`, `tests/phase5_e2e.rs`.
 

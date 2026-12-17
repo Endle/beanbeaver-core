@@ -20,6 +20,7 @@ pub mod prep;
 pub mod preprocess;
 pub mod recognize;
 pub(crate) mod session;
+pub mod show_through;
 
 /// The engine's error and result types, re-exported.
 ///

@@ -20,14 +20,16 @@
 //! could drift and the simulator would stop simulating.
 
 mod date_recovery;
+mod second_read;
 
 use receipt_core::date::Date;
 use std::fmt;
 use std::time::Instant;
 
 use image::RgbImage;
-use ocr_paddle::engine::OcrEngine;
+use ocr_paddle::engine::{Detection, OcrEngine};
 use ocr_paddle::prep::resize_and_pad;
+use ocr_paddle::show_through::whiten_show_through;
 use receipt_core::ocr_transform::{RawDetection, RawDetectionPage, TransformError};
 use receipt_core::process::{process_receipt_request, ProcessOptions, ProcessedReceipt};
 
@@ -194,38 +196,35 @@ pub fn process_image_with_options(
 
     let (detections, mut ocr) = engine.recognize_image_timed(&prepared)?;
 
-    // The contract between the two halves is a coordinate space as much as a
-    // type: detections are in *padded-image* pixels, so the parser is handed the
-    // padded dimensions and the padding it must undo. Whoever composes owns
-    // keeping these consistent with the `resize_and_pad` that actually ran —
-    // which is the main reason the composition is one function and not inlined
-    // at each call site.
-    let raw: Vec<RawDetection> = detections
-        .into_iter()
-        .map(|d| RawDetection {
-            points: d
-                .points
-                .iter()
-                .map(|p| (p[0] as f64, p[1] as f64))
-                .collect(),
-            text: d.text,
-            confidence: d.confidence as f64,
-        })
-        .collect();
-
-    // Validated here, once: the detections and the padded image they were
-    // measured on stop being four loose values and become one page.
-    let page = RawDetectionPage::try_new(
-        raw,
-        prepared.width() as i64,
-        prepared.height() as i64,
-        OCR_IMAGE_PADDING as i64,
-    )?;
+    let page = detection_page(&detections, &prepared)?;
 
     let t = Instant::now();
     let mut processed =
         process_receipt_request(page, request, options).map_err(ScanError::Rules)?;
     let mut parse_ms = ms_since(t);
+
+    // Print showing through from the back of the paper can wreck a whole page.
+    // Read it again with the ghosts whitened, and keep that only if it adds up
+    // where the first read did not.
+    if !second_read::reconciles(&processed) {
+        let t = Instant::now();
+        let whitened = whiten_show_through(&prepared, &detections);
+        prep_ms += ms_since(t);
+        if let Some(clean) = whitened {
+            let (detections, retry_timing) = engine.recognize_image_timed(&clean)?;
+            ocr.detect_ms += retry_timing.detect_ms;
+            ocr.classify_ms += retry_timing.classify_ms;
+            ocr.recognize_ms += retry_timing.recognize_ms;
+            let t = Instant::now();
+            let page = detection_page(&detections, &clean)?;
+            let second =
+                process_receipt_request(page, request, options).map_err(ScanError::Rules)?;
+            if second_read::reconciles(&second) {
+                processed = second;
+            }
+            parse_ms += ms_since(t);
+        }
+    }
 
     // A long receipt shrinks faint header text below the detector's resolution.
     // Retry only an unknown date, on a square header tile, and bring back only
@@ -270,6 +269,37 @@ pub fn process_image_with_options(
         total_ms: ms_since(t_all),
     };
     Ok((processed, timings))
+}
+
+/// One OCR pass's detections and the image they were measured on, as one page.
+///
+/// The contract between the two halves is a coordinate space as much as a type:
+/// detections are in *padded-image* pixels, so the parser is handed the padded
+/// dimensions and the padding it must undo. Whoever composes owns keeping these
+/// consistent with the `resize_and_pad` that actually ran, which is the main
+/// reason the composition is one function and not inlined at each call site.
+fn detection_page(
+    detections: &[Detection],
+    prepared: &RgbImage,
+) -> Result<RawDetectionPage, TransformError> {
+    let raw = detections
+        .iter()
+        .map(|d| RawDetection {
+            points: d
+                .points
+                .iter()
+                .map(|p| (p[0] as f64, p[1] as f64))
+                .collect(),
+            text: d.text.clone(),
+            confidence: d.confidence as f64,
+        })
+        .collect();
+    RawDetectionPage::try_new(
+        raw,
+        prepared.width() as i64,
+        prepared.height() as i64,
+        OCR_IMAGE_PADDING as i64,
+    )
 }
 
 #[inline]
