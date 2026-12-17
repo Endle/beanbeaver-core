@@ -2319,3 +2319,36 @@ fn a_name_with_its_own_reg_sub_line_is_not_the_row_above_s_continuation() {
         "{observed:?}"
     );
 }
+
+/// An item code alone on the priced row, under the name it belongs to.
+#[test]
+fn a_short_item_code_row_takes_its_name_from_the_row_above() {
+    let items_of = |rows: &[&str]| -> Vec<(String, Money)> {
+        let lines: Vec<String> = rows.iter().map(|row| row.to_string()).collect();
+        extract_text_items(&lines, &HashSet::new())
+            .items
+            .into_iter()
+            .map(|item| (item.description, item.price))
+            .collect()
+    };
+    assert_eq!(
+        items_of(&["PASSPORT PHOTO - BUN", "1234567 29.99H"]),
+        [("PASSPORT PHOTO - BUN".into(), Money::from_cents(2999))]
+    );
+    // Two items of that shape keep their own names.
+    assert_eq!(
+        items_of(&["GEL PENS", "1234567 4.99H", "COPY PAPER", "7654321 8.99H"]),
+        [
+            ("GEL PENS".into(), Money::from_cents(499)),
+            ("COPY PAPER".into(), Money::from_cents(899)),
+        ]
+    );
+    // With the row above already priced, the code is all this item has.
+    assert_eq!(
+        items_of(&["GEL PENS 4.99H", "7654321 8.99H"]),
+        [
+            ("GEL PENS".into(), Money::from_cents(499)),
+            ("7654321".into(), Money::from_cents(899)),
+        ]
+    );
+}
