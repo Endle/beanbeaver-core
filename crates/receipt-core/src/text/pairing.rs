@@ -315,6 +315,17 @@ pub(super) fn plan_price_line(
             .replace(&desc_part, "")
             .to_string();
     }
+    // A shorter item code alone on the priced row names nothing either, when the
+    // row above is a name still waiting for its price. Staples prints
+    // "PASSPORT PHOTO - BUN" / "1234567  29.99H" and the code was booked as the
+    // item. Without such a name above, the code is the best there is: keep it.
+    if strip_leading_receipt_codes(&desc_part).is_empty()
+        && index > 0
+        && !rows.used[index - 1]
+        && is_descriptive_candidate(previous_line().trim())
+    {
+        desc_part.clear();
+    }
     let is_onsale_marker_desc = looks_like_onsale_marker(&desc_part);
     // An `<ON SALE>` subtext row normally donates its price to the item below.
     // Under receipt-level drift that is only right once the item above is

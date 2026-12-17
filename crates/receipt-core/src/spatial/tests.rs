@@ -1106,3 +1106,32 @@ fn a_sale_marker_that_lost_its_parenthesis_is_still_stripped() {
     // Only the parenthesised marker: a bare SALE word is description text.
     assert_eq!(clean_description("GARAGE SALE BAGS"), "GARAGE SALE BAGS");
 }
+
+/// An item code alone on the priced row, under the name it belongs to.
+#[test]
+fn a_short_item_code_row_takes_its_name_from_the_row_above() {
+    let lines = vec![
+        line(
+            "PASSPORT PHOTO - BUN",
+            vec![word("PASSPORT PHOTO - BUN", 0.152, 0.330, 0.560, 0.350)],
+        ),
+        line(
+            "1234567 29.99H",
+            vec![
+                word("1234567", 0.152, 0.357, 0.300, 0.377),
+                word("29.99H", 0.830, 0.357, 0.950, 0.377),
+            ],
+        ),
+        line(
+            "TOTAL 33.89",
+            vec![
+                word("TOTAL", 0.060, 0.450, 0.180, 0.470),
+                word("33.89", 0.840, 0.450, 0.950, 0.470),
+            ],
+        ),
+    ];
+    assert_eq!(
+        pairs_of(lines),
+        [("PASSPORT PHOTO - BUN".to_string(), Money::from_cents(2999))]
+    );
+}
