@@ -1815,6 +1815,18 @@ priority = 0
 exact_only = true
 
 [[rules]]
+id = "passport_photo_service"
+# A passport photo taken in the store, as Staples sells it. The line prints as
+# `PASSPORT PHOTO - BUN`, BUNDLE cut to the column, and BUN alone (priority 80)
+# filed it under Bakery. Exact-only because `remove_tags` applies whenever a rule
+# matches.
+keywords = ["PASSPORT PHOTO"]
+tags = ["services/photo"]
+remove_tags = ["grocery/bakery"]
+priority = 90
+exact_only = true
+
+[[rules]]
 id = "panda_cookie_snack"
 # A boxed Panda cookie is a packaged snack, not fresh bakery. The bakery rule
 # (legacy_0015) matches "COOKIE" exactly, and at equal priority the longer

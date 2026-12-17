@@ -246,6 +246,15 @@ display = "Entertainment"
 path = "entertainment/lottery"
 display = "Lottery"
 
+# Work a store does for you, as opposed to a product off its shelf.
+[[tags]]
+path = "services"
+display = "Services"
+
+[[tags]]
+path = "services/photo"
+display = "Photo"
+
 # A root of its own: a membership is not a product the store sells off the
 # shelf. Costco sells it as a Gift of Membership card (`GOM GS ONT`), a Gold
 # Star membership with the HST built into the price.
@@ -300,6 +309,7 @@ display = "Membership"
 "health/pharmacy" = "Expenses:Health:Pharmacy"
 "shopping/clothing" = "Expenses:Shopping:Clothing"
 "entertainment/lottery" = "Expenses:Entertainment:Lottery"
+"services/photo" = "Expenses:Services:Photo"
 "membership" = "Expenses:Membership"
 # No rule references this one today. Kept rather than dropped: now that
 # [accounts] is a user-facing table, an unused default is a starting point, not
