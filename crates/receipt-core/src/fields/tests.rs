@@ -137,6 +137,44 @@ fn a_repaired_tax_is_reported_as_repaired() {
 }
 
 #[test]
+fn a_tax_row_with_no_readable_amount_takes_what_the_total_implies() {
+    // The detector boxed the 5.14 and the 0.00 below it together and read
+    // `5.1`, so neither label kept an amount.
+    let summary = |rows: &[&str], total: i64| {
+        let lines: Vec<String> = rows.iter().map(|row| row.to_string()).collect();
+        extract_summary_reconciled(&lines, total).tax
+    };
+    let reading = summary(
+        &["Sub Total 115.71", "HST", "hst5%", "Total after Tax 120.85"],
+        12085,
+    );
+    assert_eq!(reading.printed_cents, None);
+    assert_eq!(reading.cents, Some(514));
+    assert!(reading.was_derived());
+    assert!(!reading.was_repaired());
+
+    // No tax label: the gap alone says nothing about what filled it.
+    let unlabelled = summary(&["Sub Total 115.71", "Total 120.85"], 12085);
+    assert_eq!(unlabelled.cents, None);
+    assert!(!unlabelled.was_derived());
+    // Another charge in the block: the gap is not the tax alone.
+    let deposit = summary(
+        &["Sub Total 10.00", "HST", "DEPOSIT 0.20", "TOTAL 11.50"],
+        1150,
+    );
+    assert_eq!(deposit.cents, None);
+    // Nothing charged, and a gap no tax rate explains.
+    assert_eq!(
+        summary(&["Sub Total 10.00", "HST", "TOTAL 10.00"], 1000).cents,
+        None
+    );
+    assert_eq!(
+        summary(&["Sub Total 10.00", "HST", "TOTAL 14.00"], 1400).cents,
+        None
+    );
+}
+
+#[test]
 fn an_untouched_tax_is_not_reported_as_repaired() {
     let lines = vec![
         "Sub Total 181.32".to_string(),

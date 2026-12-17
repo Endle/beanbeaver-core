@@ -459,7 +459,7 @@ fn re_trailing_price() -> &'static Regex {
 
 fn re_onsale_marker() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^(?:[A-Z0-9]{0,3})?ONSAL[E]?$").unwrap())
+    RE.get_or_init(|| Regex::new(r"^(?:[A-Z0-9]{0,3})?ONSA(?:LE?|IE)$").unwrap())
 }
 
 fn re_count_at_price() -> &'static Regex {

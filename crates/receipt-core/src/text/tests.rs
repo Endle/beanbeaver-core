@@ -1879,6 +1879,35 @@ fn weight_row_below_an_onsale_row_keeps_identical_weighed_lines_apart() {
 }
 
 #[test]
+fn a_sale_row_misread_as_saie_is_still_a_sale_row() {
+    // Two weighed packs of one product; OCR read the second pack's `<ON SALE>`
+    // as `CON SAIE>`. Not recognised as subtext, it named the 13.74 itself.
+    let observed = text_items(
+        &[
+            "&& 03-Meat",
+            "*Beef Plate",
+            "(AA)-ON SALE>",
+            "1.38 1b @ $7.99/1b 11.03",
+            "*Beef Plate",
+            "(NIEDHAATLILE)CON SAIE>",
+            "1.72 1b @ $7.99/1b 13.74",
+            "Sub Total 24.77",
+        ],
+        2477,
+    );
+    assert_eq!(
+        observed,
+        vec![
+            ("*Beef Plate".to_string(), Money::from_cents(1103)),
+            ("*Beef Plate".to_string(), Money::from_cents(1374)),
+        ]
+    );
+    // Both anchored twins agree on the bare marker, and neither takes a name.
+    assert!(crate::common::looks_like_onsale_marker("CON SAIE>"));
+    assert!(!crate::common::looks_like_onsale_marker("JASMINE SAIE"));
+}
+
+#[test]
 fn dotted_department_banner_donates_its_price_to_the_item_below() {
     // Asia Food Mart 2026-10-07: OCR read the banner's `&&` as `8.8`, so the
     // banner was taken for an item named "8.8 20-Hot Food A".
