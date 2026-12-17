@@ -785,13 +785,24 @@ tags = ["grocery/dairy"]
         }
     }
 
+    #[test]
+    fn a_passport_photo_is_a_service_not_a_bun() {
+        let explained = RuleBook::bundled().explain("PASSPORT PHOTO - BUN");
+        assert_eq!(
+            explained.account.as_deref(),
+            Some("Expenses:Services:Photo")
+        );
+        assert_eq!(explained.tags, ["services", "services/photo"]);
+    }
+
     /// Only named false-ingredient collisions subtract tags, plus one species
     /// veto: a named cephalopod drops the shrimp tag that the BLACK TIE brand
-    /// keyword gives every line it is on, and two product vetoes: an oat drink
-    /// drops the Coca-Cola tag that the bare ZERO keyword gives it, and a bottled
-    /// ice red tea drops the Coffee tag that the bare TEA keyword gives it. Keep
-    /// all other bundled rules additive, including products that really contain a
-    /// filling.
+    /// keyword gives every line it is on, and three product vetoes: an oat drink
+    /// drops the Coca-Cola tag that the bare ZERO keyword gives it, a bottled ice
+    /// red tea drops the Coffee tag that the bare TEA keyword gives it, and a
+    /// passport photo drops the Bakery tag that a cut-off BUNDLE gives it through
+    /// BUN. Keep all other bundled rules additive, including products that really
+    /// contain a filling.
     #[test]
     fn bundled_subtraction_is_limited_to_false_ingredient_names() {
         for rule in RuleBook::bundled().item_rules() {
@@ -802,6 +813,7 @@ tags = ["grocery/dairy"]
                 Some("cephalopod_seafood") => &["grocery/seafood/shrimp"],
                 Some("oat_zero_dairy") => &["grocery/drink/cocacola"],
                 Some("ice_red_tea") => &["grocery/drink/coffee"],
+                Some("passport_photo_service") => &["grocery/bakery"],
                 _ => &[],
             };
             assert_eq!(rule.remove_tags, expected, "{:?}", rule.id);
@@ -813,6 +825,7 @@ tags = ["grocery/dairy"]
             ("*Black Tie Squid Carved x4", "grocery/seafood/shrimp"),
             ("Beat Quality - Squid Tent", "grocery/seafood/shrimp"),
             ("EAR0 0AT ZERO", "grocery/drink"),
+            ("PASSPORT PHOTO - BUN", "grocery"),
         ] {
             assert!(
                 !book
@@ -830,6 +843,7 @@ tags = ["grocery/dairy"]
             ("Black Tie Raw P & D Whi", "grocery/seafood/shrimp"),
             ("*Black Tie Squid Carved x4", "grocery/seafood"),
             ("Pork / Leek Du", "grocery/meat"),
+            ("PINEAPPLE BUN", "grocery/bakery"),
             ("SPRITE ZERO", "grocery/drink/cocacola"),
         ] {
             assert!(
