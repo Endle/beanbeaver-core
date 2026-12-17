@@ -2,7 +2,7 @@
 //!
 //! `ocr_paddle::show_through` finds and whitens the print showing through from
 //! the back of the paper. Doing that to every page that has some is a net loss:
-//! over 236 receipts it repaired one and damaged three or four at every cut
+//! over 236 receipts it repaired one and damaged two or three at every cut
 //! tried (170, 190, 205), because whitening also thins real strokes on grey
 //! paper. Most ghosted receipts parse correctly with the ghosts left in.
 //!
