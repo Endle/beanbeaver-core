@@ -338,11 +338,28 @@ pub(crate) fn re_section_aisle_prefix() -> &'static Regex {
 /// 2026-10-28). That form also needs the `NN-` number and is taken only when a
 /// word of at least three letters follows it. `88.01` alone is a price, and
 /// `88.01-H` is a discount with a tax flag.
+///
+/// The word is required only because `88` could be the start of a number.
+/// When the marker keeps a literal `&` (`8&16-`, `&&29-`), nothing numeric can
+/// be read into it, so `&&`, `&8` or `8&` followed by `NN-` is taken whatever
+/// follows the dash. The department name is the part OCR loses: Asia Food
+/// Mart's `&& 16-BBQ 燒臘類` has read `8&16-88Q14W1`, `8&16-8801W1` and
+/// `8&16-80QM0M` (B read as 8 or 0), and C&C, which prints the same banner,
+/// has read `&& 29-` as `&&29-` and `&&29-12`, with no letters at all.
+/// Missing the banner costs a line whenever the item's price prints level
+/// with it: the item is named after the banner, and its real name is left
+/// without a price.
+///
+/// The spatial path keeps its own, narrower copy (`^[&8]{2}\.?\s`, which C&C
+/// goes through). Widening it to this pattern changed no parse in the private
+/// corpus, cached or live, so it is left as it is until a receipt needs it.
 pub(crate) fn re_dept_marker_prefix() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"^(?:[&8]{2}\.?\s|[&8]{2}\.?\d{2}\s*-\s*[A-Z]{3}|[&8]\.[&8]\s+\d{2}\s*-)")
-            .unwrap()
+        Regex::new(
+            r"^(?:[&8]{2}\.?\s|[&8]{2}\.?\d{2}\s*-\s*[A-Z]{3}|(?:&[&8]|8&)\d{2}\s*-|[&8]\.[&8]\s+\d{2}\s*-)",
+        )
+        .unwrap()
     })
 }
 
