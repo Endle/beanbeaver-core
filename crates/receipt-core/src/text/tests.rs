@@ -1986,6 +1986,50 @@ fn spaceless_department_banner_donates_its_price_to_the_item_below() {
 }
 
 #[test]
+fn ampersand_banner_with_an_unreadable_name_donates_its_price() {
+    // Asia Food Mart: `&& 16-BBQ 燒臘類` lost the space after its marker and
+    // OCR read the name as digits, `8&16-88Q14W1`, with the item's 6.99H
+    // printed level with it. Not taken for a banner, it became the 6.99 item,
+    // and `BBQ Chicken Leg` under it was left with no price.
+    let observed = text_items(
+        &[
+            "100s Jumbo Shrimp Wonton x1",
+            "(2 /for $12.99) 2 /for 12.99",
+            "8&16-88Q14W1 6.99H",
+            "BBQ Chicken Leg",
+            "88 20-Hor Food & 11.99H",
+            "Hot Food",
+            "(BE) 15.99H",
+            "Hot Food",
+            "Sub Total 47.96",
+        ],
+        4796,
+    );
+    assert_eq!(
+        observed.iter().map(|(_, price)| *price).collect::<Vec<_>>(),
+        [1299, 699, 1199, 1599].map(Money::from_cents)
+    );
+    assert_eq!(observed[1].0, "BBQ Chicken Leg");
+    let banner = super::patterns::re_dept_marker_prefix();
+    // A literal `&` cannot start a number, so the name may be anything,
+    // including nothing at all (C&C's `&& 29-` with its CJK name dropped).
+    for read in [
+        "8&16-88Q14W1",
+        "8&16-8801W1",
+        "8&16-80QM0M",
+        "&&29-",
+        "&&29-12",
+        "&801-GROCERY",
+    ] {
+        assert!(banner.is_match(read), "{read}");
+    }
+    // It still needs the department number and its dash.
+    for not_a_banner in ["8&16 4.99", "&&-12", "8&1-BBQ"] {
+        assert!(!banner.is_match(not_a_banner), "{not_a_banner}");
+    }
+}
+
+#[test]
 fn reg_subtext_over_a_reconciling_weight_row_prices_the_name_above() {
     // Bestco 2026-02-13, read live: the REG marker row carries the beef's own
     // 15.08 (1.51 × 9.99), and the name above passes for the priced Pork
