@@ -2062,6 +2062,15 @@ tags = ["household/supply"]
 priority = 1
 exact_only = true
 
+# A folding step stool. Costco prints it as one word. Both spellings are whole
+# product names, so STOOL alone (a bar stool is furniture) is left out.
+[[rules]]
+id = "household_step_stool"
+keywords = ["STEPSTOOL", "STEP STOOL"]
+tags = ["household/supply"]
+priority = 1
+exact_only = true
+
 [[rules]]
 id = "marukawa_lemon_gum"
 keywords = ["MARUKAWA"]
