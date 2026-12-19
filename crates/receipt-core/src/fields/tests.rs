@@ -174,6 +174,65 @@ fn a_tax_row_with_no_readable_amount_takes_what_the_total_implies() {
     );
 }
 
+/// Three amounts boxed together read as none, so the labels stand alone, split
+/// the way the detector splits them. Items sum to 56.00; the H rows to 30.00.
+fn unread_summary() -> Vec<String> {
+    [
+        "(555)555-0100 HST#123456789RT0001",
+        "Fresh Spinach 26.00",
+        "Roast Chicken",
+        "10.00H",
+        "Hot Food 20.00 H",
+        "Item Count:",
+        "Total",
+        "Sub",
+        "HST hst5%",
+        "Total after Tax 59.90",
+        "Credit Card 59.90",
+    ]
+    .map(String::from)
+    .to_vec()
+}
+
+#[test]
+fn an_unread_subtotal_and_tax_are_proved_by_the_items() {
+    let lines = unread_summary();
+    assert_eq!(derive_unread_summary(&lines, 5600, 5990), Some((5600, 390)));
+}
+
+#[test]
+fn an_unread_summary_is_not_derived_when_the_items_do_not_prove_it() {
+    let lines = unread_summary();
+    // A missed item leaves a gap that is not the tax.
+    assert_eq!(derive_unread_summary(&lines, 4600, 5990), None);
+    // One cent off is a misread amount somewhere, not rounding.
+    assert_eq!(derive_unread_summary(&lines, 5601, 5990), None);
+
+    // No bare tax label: the receipt does not say it charged a tax. The
+    // registration number in the header is not such a label.
+    let unlabelled: Vec<String> = lines
+        .iter()
+        .filter(|line| *line != "HST hst5%")
+        .cloned()
+        .collect();
+    assert_eq!(derive_unread_summary(&unlabelled, 5600, 5990), None);
+
+    // No taxed item: nothing is left to be 13% of.
+    let untaxed: Vec<String> = lines
+        .iter()
+        .map(|line| line.replace("10.00H", "10.00").replace("20.00 H", "20.00"))
+        .collect();
+    assert_eq!(derive_unread_summary(&untaxed, 5600, 5600), None);
+}
+
+#[test]
+fn a_taxed_discount_comes_off_the_base_of_an_unread_summary() {
+    let mut lines = unread_summary();
+    lines.insert(5, "Coupon 5.00-H".to_string());
+    // Items 51.00, base 25.00, tax 3.25.
+    assert_eq!(derive_unread_summary(&lines, 5100, 5425), Some((5100, 325)));
+}
+
 #[test]
 fn an_untouched_tax_is_not_reported_as_repaired() {
     let lines = vec![

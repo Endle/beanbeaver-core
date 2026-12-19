@@ -657,6 +657,51 @@ pub(super) fn derive_unread_tax(
     (labelled && derived > 0 && derived <= ceiling).then_some(derived)
 }
 
+/// The subtotal and tax of a receipt whose summary prints both and where OCR read
+/// neither, proved from the items.
+///
+/// The same condensed summary font [`derive_unread_tax`] describes, one step
+/// worse: the detector boxes the subtotal and both tax amounts together, reads
+/// `15.0`, and leaves no subtotal to derive the tax from. The items still carry
+/// both figures. They sum to the subtotal, and the rows flagged `H` are the base
+/// of the 13% HST, so
+///
+/// ```text
+/// items + 13% of the H rows = total
+/// ```
+///
+/// has to hold **to the cent**. Closing the gap without that check would turn
+/// any missed item into tax. Measured on the private corpus (2026-12-18, 247
+/// receipts, cached OCR): where a tax and an `H` row were both read, 13% of
+/// the base was the printed tax exactly on 42 receipts and never came closer
+/// than 5 cents on the other 28. So a near miss is a wrong base, not rounding,
+/// and there is no tolerance.
+///
+/// A row of bare tax labels must be printed as well: it is the evidence that the
+/// receipt states a tax at all.
+pub fn derive_unread_summary(lines: &[String], items_sum: i64, total: i64) -> Option<(i64, i64)> {
+    static LABELS: OnceLock<Regex> = OnceLock::new();
+    let labels_re = LABELS
+        .get_or_init(|| Regex::new(r"^(?:(?:HST|GST|PST|QST)\s*(?:\d{1,2}\s*%)?\s*)+$").unwrap());
+    static FLAGGED: OnceLock<Regex> = OnceLock::new();
+    let flagged_re =
+        FLAGGED.get_or_init(|| Regex::new(r"(?:^|\s)\$?(\d+)\.(\d{2})(-?)\s*H$").unwrap());
+
+    let label_idx = lines
+        .iter()
+        .rposition(|line| labels_re.is_match(line.trim().to_ascii_uppercase().as_str()))?;
+    let base: i64 = lines[..label_idx]
+        .iter()
+        .filter_map(|line| {
+            let caps = flagged_re.captures(line.trim())?;
+            let cents = caps[1].parse::<i64>().ok()? * 100 + caps[2].parse::<i64>().ok()?;
+            Some(if caps[3].is_empty() { cents } else { -cents })
+        })
+        .sum();
+    let tax = (base * 13 + 50) / 100;
+    (items_sum > 0 && tax > 0 && items_sum + tax == total).then_some((items_sum, tax))
+}
+
 /// The rows between the last subtotal label and the grand total that follows
 /// it: the only place a tax row is a component of the total rather than a
 /// restatement of it. See [`sum_summary_block_tax_rows`].
