@@ -1070,6 +1070,17 @@ priority = 0
 exact_only = false
 
 [[rules]]
+id = "oral_b_tooth"
+# Oral-B by brand: Costco prints "ORAL-B SCOPE", with no word for what it is.
+# The hyphen is required and the match is exact-only, because a keyword matches
+# inside longer words and "ORAL B" is in FLORAL BOUQUET. SCOPE alone is left
+# out for the same reason (MICROSCOPE).
+keywords = ["ORAL-B"]
+tags = ["personal_care/tooth"]
+priority = 0
+exact_only = true
+
+[[rules]]
 id = "legacy_0032"
 keywords = ["DOG FOOD", "CAT FOOD", "PET FOOD", "KIBBLE", "DOG TREAT", "CAT TREAT", "PET TREAT", "KITTY LITTER", "CAT LITTER", "PET TOY", "DOG TOY", "CAT TOY", "LEASH", "COLLAR", "PET BED", "DOG BED", "CAT BED"]
 tags = ["pet"]

@@ -1617,3 +1617,123 @@ fn split_hst_label_is_tax_only_inside_the_summary() {
         );
     }
 }
+
+/// A receipt paid with a reward cheque: no card charge, and a tax restated
+/// below the payment block.
+fn reward_cheque_lines() -> Vec<String> {
+    [
+        "SUBTOTAL 54.17",
+        "TAX 7.04",
+        "TOTAL 61.21",
+        "Executive Reward 200.00",
+        "Penny rourding 0.01",
+        "CHANGE 138.80",
+        "P (H)HST 13% 7.04",
+        "TOTAL TAX 7.04",
+        "TOTAL NUMBER OF ITEMS SOLD",
+        "TOTAL DISCOUNT(S) $ 3.00",
+    ]
+    .map(String::from)
+    .to_vec()
+}
+
+#[test]
+fn total_tax_row_is_not_the_grand_total_when_no_card_paid() {
+    let lines = reward_cheque_lines();
+    assert_eq!(extract_total(&lines), 6_121);
+    assert_eq!(extract_tax(&lines), Some(704));
+
+    // Unreadable total: unknown, rather than the tax.
+    let lines: Vec<_> = lines
+        .into_iter()
+        .filter(|line| line != "TOTAL 61.21")
+        .collect();
+    assert_eq!(extract_total(&lines), 0);
+
+    // The collapsed two-column row still carries the grand total.
+    let lines = vec!["TOTAL TOTAL TAX $74.55 $1.82".to_string()];
+    assert_eq!(extract_total(&lines), 7_455);
+}
+
+#[test]
+fn reward_cheque_itemizes_its_cash_change_and_rounding() {
+    let lines = reward_cheque_lines();
+    let tenders = extract_tenders(&lines);
+    let got: Vec<_> = tenders
+        .iter()
+        .map(|t| (t.kind, t.amount_cents, t.raw_label.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("reward", 20_000, "Executive Reward"),
+            ("rounding", 1, "Penny rourding"),
+            ("cash", -13_880, "CHANGE"),
+        ]
+    );
+    // The change is a row of its own, so it must not be netted off twice.
+    assert_eq!(tendered_net_cents(&lines, &tenders), 6_121);
+    assert!(tenders_reconcile(&lines, &tenders, 6_121));
+    assert!(!tenders_reconcile(&lines, &tenders, 704));
+}
+
+#[test]
+fn reward_cheque_rounding_runs_both_ways() {
+    // 200.00 - 61.23 = 138.77, paid out as 138.75.
+    let lines = [
+        "TOTAL 61.23",
+        "EXECUTIVE REWARD $200.00",
+        "Penny Rounding 0.02-",
+        "CHANGE 138.75",
+    ]
+    .map(String::from);
+    let tenders = extract_tenders(&lines);
+    assert_eq!(tenders[1].amount_cents, -2);
+    assert!(tenders_reconcile(&lines, &tenders, 6_123));
+}
+
+#[test]
+fn reward_cheque_with_a_card_topping_it_up_has_no_change_row() {
+    let lines = [
+        "TOTAL 61.21",
+        "Executive Reward 50.00",
+        "MasterCard 11.21",
+        "CHANGE 0.00",
+    ]
+    .map(String::from);
+    let tenders = extract_tenders(&lines);
+    let kinds: Vec<_> = tenders.iter().map(|t| t.kind).collect();
+    assert_eq!(kinds, vec!["reward", "card"]);
+    assert!(tenders_reconcile(&lines, &tenders, 6_121));
+}
+
+#[test]
+fn reward_and_rounding_rows_refuse_what_they_cannot_be() {
+    for line in [
+        "YOUR EXECUTIVE REWARD IS WAITING 12.34",
+        "EXECUTIVE MEMBER",
+        "AND EARN REWARDS",
+    ] {
+        assert_eq!(classify_tender_line(line), None, "{line}");
+    }
+    // Two cents is the most a nickel can round; a larger amount is a
+    // neighbouring row's. Change above the cheque is a misread.
+    let lines = [
+        "TOTAL 61.21",
+        "Executive Reward 200.00",
+        "Penny rounding 138.80",
+        "CHANGE 380.10",
+    ]
+    .map(String::from);
+    let tenders = extract_tenders(&lines);
+    assert_eq!(tenders.len(), 1, "{tenders:?}");
+    assert!(!tenders_reconcile(&lines, &tenders, 6_121));
+}
+
+#[test]
+fn change_from_cash_stays_netted_rather_than_itemized() {
+    let lines = ["TOTAL 20.00", "CASH 25.00", "CHANGE 5.00"].map(String::from);
+    let tenders = extract_tenders(&lines);
+    assert_eq!(tenders.len(), 1);
+    assert!(tenders_reconcile(&lines, &tenders, 2_000));
+}

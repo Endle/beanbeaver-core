@@ -51,6 +51,10 @@ fn pending_account_for_kind(kind: &str) -> &'static str {
         "gift_card" => "Assets:GiftCards:PENDING",
         "cash" => "Assets:Cash:PENDING",
         "store_credit" => "Assets:StoreCredit:PENDING",
+        // Costco's Executive cheque: cashback that first reaches the ledger
+        // when it is spent.
+        "reward" => "Income:Cashback:PENDING",
+        "rounding" => "Expenses:Rounding:PENDING",
         _ => "Liabilities:CreditCard:PENDING",
     }
 }

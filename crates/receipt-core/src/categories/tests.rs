@@ -132,6 +132,7 @@ fn public_classifier_categorizes_real_receipt_items() {
         ("5592654 PRONAMEL", "Expenses:PersonalCare:Tooth"),
         // Mouthwash brand, no generic token on the line (Costco 2026-11-08).
         ("295371 LISTERINE TZ", "Expenses:PersonalCare:Tooth"),
+        ("1234567 ORAL-B SCOPE", "Expenses:PersonalCare:Tooth"),
         // Costco Gift of Membership (Gold Star, Ontario).
         ("GOM GS ONT", "Expenses:Membership"),
         // gift card: denomination glued to the brand, matched mid-token
@@ -355,6 +356,19 @@ fn roar_drink_requires_its_printed_product_code() {
 /// Semantic classification (key + tags) from the bundled rules. Ported from
 /// the `classify_item_semantic` cases in `test_item_categories.py`; tags are
 /// checked as a superset to stay robust to match ordering.
+/// A keyword matches inside longer words, so the brand needs its hyphen.
+#[test]
+fn oral_b_does_not_claim_words_that_merely_contain_it() {
+    for description in ["FLORAL BOUQUET", "CORAL BATH MAT", "MICROSCOPE SET"] {
+        assert!(
+            !classify_item_tags(description, &default_parser_rule_layers().category_rules)
+                .iter()
+                .any(|t| t == "personal_care/tooth"),
+            "{description}"
+        );
+    }
+}
+
 #[test]
 fn semantic_classification_yields_expected_key_and_tags() {
     let layers = default_parser_rule_layers();
