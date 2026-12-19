@@ -1,6 +1,7 @@
 use regex::Regex;
 use std::sync::OnceLock;
 
+use crate::merchant_details::street_like;
 use crate::merchant_match::{self, MerchantFamily, MerchantMatch};
 use crate::ocr_document::{OcrDocument, OcrLine};
 
@@ -48,7 +49,9 @@ const BANNER_TOP_FRACTION: f64 = 0.25;
 /// A line adjacent to the banner joins it when it is at least this fraction of
 /// the banner's height — i.e. it is another line of the same stacked logo rather
 /// than body text. Costco's "WHOLESALE" is 0.67× its "COSTCO"; the receipt's
-/// first address line is 0.53×, which is what sets the gap this sits in.
+/// first address line is 0.53×, which is what sets the gap this sits in. Other
+/// stores print the street at 0.8× the banner, above "WHOLESALE", so height
+/// cannot exclude it there and [`joins_banner`] also rejects a street by shape.
 const STACKED_BANNER_MIN_RATIO: f64 = 0.6;
 
 fn clean_merchant_candidate(value: &str) -> String {
@@ -169,13 +172,15 @@ fn banner_by_size(lines: &[OcrLine]) -> Option<String> {
 /// the height of the banner line the walk started from.
 ///
 /// Body text fails the height ratio; a date/address/price row fails
-/// [`re_banner_reject`]; a line printed far below the logo fails the adjacency
+/// [`re_banner_reject`]; a street line, which some stores print nearly as tall as
+/// the name, fails [`street_like`]; a line printed far below the logo fails the adjacency
 /// check, whose budget is the two lines' mean height — roughly "no more than one
 /// display line of blank space between them".
 fn joins_banner(cand: &OcrLine, neighbor: &OcrLine, banner_height: f64, cut: f64) -> bool {
     cand.center_y <= cut
         && cand.height >= STACKED_BANNER_MIN_RATIO * banner_height
         && !re_banner_reject().is_match(&cand.text)
+        && !street_like(&cand.text)
         && line_merchant_candidate(cand).is_some()
         && (cand.center_y - neighbor.center_y).abs() <= (cand.height + neighbor.height) / 2.0
 }
@@ -404,6 +409,23 @@ mod tests {
         assert_eq!(
             extract_merchant_with_confidence(&pages).as_deref(),
             Some("Loblaws")
+        );
+    }
+
+    #[test]
+    fn a_street_as_tall_as_a_logo_half_does_not_join_the_banner() {
+        // Some stores print the address at 0.8x the banner, taller than the
+        // 0.67x of a genuine second logo line, so only its shape excludes it.
+        let pages = one_page(vec![
+            mline("Example Food Mart", 0.99, 133.0, 200.0),
+            mline("456 Maple Ave, #A", 0.97, 110.0, 275.0),
+            mline("Milk 3.99", 0.9, 60.0, 900.0),
+            mline("Bread 2.99", 0.9, 60.0, 1000.0),
+            mline("Eggs 4.99", 0.9, 60.0, 1100.0),
+        ]);
+        assert_eq!(
+            extract_merchant_with_confidence(&pages).as_deref(),
+            Some("Example Food Mart")
         );
     }
 
