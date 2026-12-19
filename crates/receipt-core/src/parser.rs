@@ -778,6 +778,29 @@ pub fn parse_receipt(
         }
     }
 
+    // Neither figure was read, so nothing above could derive one from the other.
+    // The items can state both, when the arithmetic proves them.
+    let items_sum: Money = items.iter().map(|item| item.price).sum();
+    let (subtotal_cents, tax_cents) = match (subtotal_cents, tax_cents) {
+        (None, None) if !refund => {
+            match fields::derive_unread_summary(&lines, items_sum.cents(), total_cents.cents()) {
+                Some((subtotal, tax)) => {
+                    let (subtotal, tax) = (Money::from_cents(subtotal), Money::from_cents(tax));
+                    warnings.push(ParsedReceiptWarning {
+                        kind: ReceiptWarningKind::PriceAutoCorrected,
+                        message: format!(
+                            "the subtotal and tax rows are printed but their amounts could not be read — using {subtotal}, the sum of the items, and {tax}, which is 13% of the taxed items and brings them to the total",
+                        ),
+                        after_item_index: None,
+                    });
+                    (Some(subtotal), Some(tax))
+                }
+                None => (None, None),
+            }
+        }
+        read => read,
+    };
+
     warnings.extend(balance_warnings(
         &items,
         total_cents,
@@ -796,7 +819,6 @@ pub fn parse_receipt(
     // evidence and the item/subtotal/tax identities; other disagreements stay
     // visible and formatter falls back to a single payment posting.
     let mut tender_lines = fields::extract_tenders(&lines);
-    let items_sum: Money = items.iter().map(|item| item.price).sum();
     if !refund
         && !items.is_empty()
         && subtotal_cents == Some(items_sum)
@@ -947,6 +969,28 @@ mod tests {
             ReceiptWarningKind::PriceAutoCorrected
         );
         assert!(parsed.warnings[0].message.contains("1.30"));
+    }
+
+    #[test]
+    fn a_subtotal_and_tax_proved_by_the_items_are_reported() {
+        let parsed = parse_text(
+            "EXAMPLE SHOP\nBEEF PLATE 11.00\nHOT FOOD 10.00H\nTotal\nSub\nHST hst5%\nTotal after Tax 22.30",
+        );
+        assert_eq!(parsed.subtotal, Some(Money::from_cents(2100)));
+        assert_eq!(parsed.tax, Some(Money::from_cents(130)));
+        assert_eq!(parsed.warnings.len(), 1, "{:?}", parsed.warnings);
+        assert_eq!(
+            parsed.warnings[0].kind,
+            ReceiptWarningKind::PriceAutoCorrected
+        );
+        assert!(parsed.warnings[0].message.contains("21.00"));
+        assert!(parsed.warnings[0].message.contains("1.30"));
+
+        // The same receipt with an item missing stays unread, and unexplained.
+        let short = parse_text(
+            "EXAMPLE SHOP\nHOT FOOD 10.00H\nTotal\nSub\nHST hst5%\nTotal after Tax 22.30",
+        );
+        assert_eq!((short.subtotal, short.tax), (None, None));
     }
 
     #[test]
