@@ -133,6 +133,8 @@ fn public_classifier_categorizes_real_receipt_items() {
         // Mouthwash brand, no generic token on the line (Costco 2026-11-08).
         ("295371 LISTERINE TZ", "Expenses:PersonalCare:Tooth"),
         ("1234567 ORAL-B SCOPE", "Expenses:PersonalCare:Tooth"),
+        ("1234567 STEPSTOOL", "Expenses:Home:HouseholdSupply"),
+        ("FOLDING STEP STOOL", "Expenses:Home:HouseholdSupply"),
         // Costco Gift of Membership (Gold Star, Ontario).
         ("GOM GS ONT", "Expenses:Membership"),
         // gift card: denomination glued to the brand, matched mid-token
