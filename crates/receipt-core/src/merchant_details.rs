@@ -230,7 +230,7 @@ fn street_in(line: &str) -> Option<(String, std::ops::Range<usize>)> {
     ))
 }
 
-fn street_like(line: &str) -> bool {
+pub(crate) fn street_like(line: &str) -> bool {
     street_in(line).is_some()
 }
 
