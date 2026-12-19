@@ -696,7 +696,17 @@ pub fn reformat_with_context(
         parsed_out.tenders = tenders.clone();
         let mut gift_sources = HashSet::new();
         for tender in &mut parsed_out.tenders {
-            if tender.amount < Money::ZERO {
+            // A parsed row can be negative: a refund's payment, and the cash a
+            // reward cheque hands back. The app returns the whole list when any
+            // payment changes, so those have to pass; a payment the scan read
+            // as money in does not become money out by being edited.
+            if tender.amount < Money::ZERO
+                && !parsed.tenders.iter().any(|was| {
+                    was.amount < Money::ZERO
+                        && was.kind == tender.kind
+                        && was.raw_label == tender.raw_label
+                })
+            {
                 return Err("payment amount must not be negative".into());
             }
             if let Some(gift) = &mut tender.gift_card {
@@ -1345,6 +1355,71 @@ mod tests {
             "card last4 from raw_text should survive reformat: {}",
             out.beancount
         );
+    }
+
+    /// A reward cheque spends its whole value: part buys the groceries, the rest
+    /// comes back as cash. The entry books all three legs, and re-checking the
+    /// receipt after an edit does not net the change off a second time.
+    #[test]
+    fn a_reward_cheque_books_its_cash_change_and_survives_an_edit() {
+        let mut parsed = sample_parsed();
+        parsed.raw_text =
+            "COSTCO\nMilk 10.01\nTOTAL 10.01\nExecutive Reward 50.00\nPenny rounding 0.01\nCHANGE 40.00"
+                .into();
+        parsed.items[0].price = "10.01".into();
+        parsed.subtotal = Some("10.01".into());
+        parsed.total = "10.01".into();
+        let lines: Vec<String> = parsed.raw_text.lines().map(String::from).collect();
+        parsed.tenders = crate::fields::extract_tenders(&lines)
+            .into_iter()
+            .map(|t| crate::parser::ParsedReceiptTender {
+                gift_card: None,
+                amount: crate::money::Money::from_cents(t.amount_cents),
+                account: None,
+                kind: t.kind.into(),
+                raw_label: t.raw_label,
+            })
+            .collect();
+
+        let edit = ReceiptCorrections {
+            total: Some("10.01".into()),
+            tenders: Some(parsed.tenders.clone()),
+            ..no_corrections()
+        };
+        for corrections in [no_corrections(), edit] {
+            let out = reformat(&parsed, &corrections);
+            assert!(!has(
+                &out.parsed.warnings,
+                ReceiptWarningKind::TenderMismatch
+            ));
+            let postings: Vec<String> = out
+                .beancount
+                .lines()
+                .filter(|line| line.contains(":PENDING"))
+                .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+                .collect();
+            assert_eq!(
+                postings,
+                vec![
+                    "Income:Cashback:PENDING -50.00 CAD ; reward",
+                    "Expenses:Rounding:PENDING -0.01 CAD ; rounding",
+                    "Assets:Cash:PENDING 40.00 CAD ; cash",
+                ]
+            );
+            assert!(!out.beancount.contains("Liabilities:CreditCard"));
+        }
+
+        // Only the row the scan read as negative may be negative.
+        let mut tenders = parsed.tenders.clone();
+        tenders[0].amount = crate::money::Money::from_cents(-5_000);
+        assert!(try_reformat(
+            &parsed,
+            &ReceiptCorrections {
+                tenders: Some(tenders),
+                ..no_corrections()
+            },
+        )
+        .is_err());
     }
 
     #[test]

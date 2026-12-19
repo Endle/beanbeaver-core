@@ -185,6 +185,20 @@ pub(super) fn re_loyalty_total_label() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| Regex::new(r"(?i)TOTAL\b.{0,20}?\b(?:SPENT|POINTS?)\b").unwrap())
 }
+/// `TOTAL TAX 12.34` totals the tax, not the receipt.
+///
+/// Costco restates the tax below the payment block, so this row is the first
+/// TOTAL-bearing one an upward scan meets and its amount was taken as the
+/// grand total. Nearly every Costco receipt hid that: a card charge exceeds
+/// the tax, so [`reconcile_total_with_charge`] put the total back. A receipt
+/// paid without a card has nothing to put it back with.
+///
+/// Anchored to the whole row, because FreshCo's collapsed
+/// `TOTAL TOTAL TAX $74.55 $1.82` does carry the grand total.
+pub(super) fn re_total_tax_row() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| Regex::new(r"(?i)^[^A-Z0-9]*TOTAL\s+TAX(?:ES)?[\s:$\d.,]*$").unwrap())
+}
 pub(super) fn extract_total_raw(lines: &[String]) -> i64 {
     const EXCLUDED_PHRASES: [&str; 4] = [
         "TOTAL DISCOUNT",
@@ -203,6 +217,9 @@ pub(super) fn extract_total_raw(lines: &[String]) -> i64 {
             continue;
         }
         if re_loyalty_total_label().is_match(&line_upper) {
+            continue;
+        }
+        if re_total_tax_row().is_match(&line_upper) {
             continue;
         }
         if EXCLUDED_PHRASES

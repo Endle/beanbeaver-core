@@ -33,7 +33,7 @@ pub(super) fn approved_purchase_total(lines: &[String]) -> Option<i64> {
     if upper.iter().any(|line| {
         matches!(
             classify_tender_line(line),
-            Some("cash" | "gift_card" | "store_credit")
+            Some("cash" | "gift_card" | "store_credit" | "reward")
         ) || line.contains("REFUND") && !line.contains("NO REFUND")
             || line.contains("CASH BACK")
             || line.contains("PARTIAL")
@@ -143,10 +143,26 @@ pub(crate) fn classify_tender_line(line_upper: &str) -> Option<&'static str> {
     {
         return Some("card");
     }
+    if re_reward_label().is_match(line_upper) {
+        return Some("reward");
+    }
     if re_cash_label().is_match(line_upper) {
         return Some("cash");
     }
     None
+}
+/// Costco's annual Executive membership cheque, redeemed at the till: the
+/// whole row, optionally with its amount.
+///
+/// Its own kind rather than `store_credit`, because it is earned cashback and
+/// not a refund or a balance: the formatter books the two to different
+/// accounts. Anchored at both ends so membership marketing that goes on to say
+/// more is not a payment.
+pub(super) fn re_reward_label() -> &'static Regex {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"^[^A-Z0-9]*EXECUTIVE\s+REWARDS?(?:\s*\$?\s*[\d.,]+)?\s*$").unwrap()
+    })
 }
 /// Card labels the substring tests above never see, each the whole row
 /// (optionally with its amount) and nothing else:
@@ -327,8 +343,80 @@ pub fn extract_tenders(lines: &[String]) -> Vec<TenderLine> {
     if tenders.is_empty() {
         tenders.extend(tender_from_sale_header(lines));
     }
+    settle_in_cash(lines, &mut tenders);
 
     tenders
+}
+
+/// `Penny rounding 0.01`: the cents a cash settlement cannot pay out, since
+/// the smallest Canadian coin is five cents.
+///
+/// Signed as money toward the bill, the way it prints: a 200.00 cheque against
+/// 61.21 leaves 138.79, pays out 138.80 and prints a positive 0.01. No receipt
+/// printing the other direction has been seen; a trailing minus is assumed, as
+/// on a Costco coupon. Two cents is the most rounding to a nickel can move, so
+/// anything larger is a neighbouring row's amount and is refused.
+///
+/// The second word is matched loosely because that is what OCR returned it as
+/// (`rourding`).
+fn penny_rounding_cents(line_upper: &str) -> Option<i64> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let caps = RE
+        .get_or_init(|| {
+            Regex::new(r"^[^A-Z0-9]*PENNY\s+RO[A-Z]{1,6}ING\s*\$?\s*(0\.0[12])\s*(-?)\s*$").unwrap()
+        })
+        .captures(line_upper)?;
+    let cents = extract_price_from_line(&caps[1])?;
+    Some(if caps[2].is_empty() { cents } else { -cents })
+}
+
+/// Itemize what a cash settlement adds to the payment block: the penny
+/// rounding, and the change a reward cheque pays out.
+///
+/// A cheque is spent whole. Redeeming 200.00 against 61.21 hands back 138.80 in
+/// cash, so the cheque paid for the groceries and for the cash. Reported as a
+/// net 61.21 the cash would vanish; reported as 200.00 alone the payment side
+/// exceeds the total, and the formatter falls back to charging the whole
+/// receipt to a card. So the change is its own row, negative because it left
+/// the till.
+///
+/// Only for a reward cheque. Change from cash comes out of the same account
+/// the cash did, and [`tendered_net_cents`] already nets it off; a gift card
+/// keeps its balance rather than paying it out, so a change amount beside one
+/// is a misread. Change above the amount tendered is a misread too, and stays
+/// out for the reason given there.
+fn settle_in_cash(lines: &[String], tenders: &mut Vec<TenderLine>) {
+    if tenders.is_empty() {
+        return;
+    }
+    let tendered: i64 = tenders.iter().map(|t| t.amount_cents).sum();
+    if tenders.iter().any(|t| t.kind == "reward") {
+        let change = extract_change(lines);
+        let row = lines
+            .iter()
+            .position(|line| re_change_label().is_match(&line.to_ascii_uppercase()));
+        if let Some(idx) = row.filter(|_| change > 0 && change <= tendered) {
+            tenders.push(TenderLine {
+                source_line_index: idx,
+                // Fixed, not trimmed from the row: `tendered_net_cents` reads
+                // it to know the change is already counted.
+                raw_label: "CHANGE".to_string(),
+                amount_cents: -change,
+                kind: "cash",
+            });
+        }
+    }
+    if let Some((idx, cents)) = lines.iter().enumerate().find_map(|(idx, line)| {
+        penny_rounding_cents(&line.to_ascii_uppercase()).map(|cents| (idx, cents))
+    }) {
+        tenders.push(TenderLine {
+            source_line_index: idx,
+            raw_label: trim_tender_label(&lines[idx]),
+            amount_cents: cents,
+            kind: "rounding",
+        });
+    }
+    tenders.sort_by_key(|t| t.source_line_index);
 }
 
 /// The card terminal's own slip row: `ACCT: MASTERCARD CAD$ 12.34`, or
@@ -521,8 +609,19 @@ pub fn tenders_reconcile(lines: &[String], tenders: &[TenderLine], total_cents: 
 /// amount *and* the whole card charge reads as change. Netting it gives -416.68
 /// and a warning claiming 883.36 is unaccounted for, when the truth is that one
 /// 441.68 tender went missing — which is what the guarded number says.
+///
+/// **Change that is already a tender row is not subtracted again.** A reward
+/// cheque itemizes it (see [`settle_in_cash`]), so the sum is net as it stands.
+/// The label is the test, not the amount, so an edited amount is still honoured
+/// when the app re-checks a corrected receipt.
 pub fn tendered_net_cents(lines: &[String], tenders: &[TenderLine]) -> i64 {
     let tendered: i64 = tenders.iter().map(|t| t.amount_cents).sum();
+    if tenders
+        .iter()
+        .any(|t| re_change_label().is_match(&t.raw_label.to_ascii_uppercase()))
+    {
+        return tendered;
+    }
     let change = extract_change(lines);
     if change > tendered {
         return tendered;
