@@ -30,12 +30,17 @@ use std::sync::OnceLock;
 /// `(number, printed name, tag path)`. The tag path must carry an account in
 /// `default_tags.toml`, or the fallback would tag a line and still post it to
 /// FIXME.
+///
+/// Bakery has two departments: 33 is baked in the store, 34 is packaged bread
+/// from a supplier (`34-BAKERY COMMERCIAL`), whose names are abbreviated past
+/// recognition (`DI BRZ LOF`, a loaf).
 const DEPARTMENTS: &[(u8, &str, &str)] = &[
     (23, "FROZEN", "grocery/frozen"),
     (26, "LIQUOR", "alcohol/beverage"),
     (31, "MEATS", "grocery/meat"),
     (32, "SEAFOOD", "grocery/seafood"),
     (33, "BAKERY", "grocery/bakery"),
+    (34, "BAKERY", "grocery/bakery"),
     (41, "HOME", "household/supply"),
 ];
 
@@ -92,6 +97,7 @@ mod tests {
     fn mapped_banners_name_their_tag() {
         assert_eq!(banner("23-FROZEN"), Some(Some("grocery/frozen")));
         assert_eq!(banner("33-BAKERY INSTORE"), Some(Some("grocery/bakery")));
+        assert_eq!(banner("34-BAKERY COMMERCIAL"), Some(Some("grocery/bakery")));
         assert_eq!(banner(" 32 - SEAFOOD"), Some(Some("grocery/seafood")));
     }
 
