@@ -447,6 +447,30 @@ mod tests {
         assert_eq!(m.raw, "GRAND GENESIS");
     }
 
+    /// The shipped rules fold all three printed forms of one chain's name into
+    /// one family, including a franchise banner that names only the owner.
+    #[test]
+    fn franchise_banner_resolves_through_the_one_word_spelling() {
+        let families = crate::rules::default_merchant_families();
+        let franchise = resolve(
+            "JANE'S NF",
+            "JANE'S NF\n123 EXAMPLE RD\nBANANAS 1.99\nTHANK YOU FOR SHOPPING AT\nNOFRILLS.CA",
+            &[],
+            &families,
+        );
+        assert_eq!(franchise.canonical.as_deref(), Some("NO FRILLS"));
+        assert_eq!(franchise.status, MerchantMatchStatus::Corrected);
+        assert_eq!(franchise.display(), "NO FRILLS");
+
+        let logo = resolve("NOFRILLS", "NOFRILLS\nBANANAS 1.99", &[], &families);
+        assert_eq!(logo.display(), "NO FRILLS");
+        let header = resolve("NO FRILLS", "NO FRILLS\nBANANAS 1.99", &[], &families);
+        assert_eq!(header.status, MerchantMatchStatus::Exact);
+
+        let other = resolve("FRILLS BAKERY", "FRILLS BAKERY\nBREAD 3.99", &[], &families);
+        assert_ne!(other.canonical.as_deref(), Some("NO FRILLS"));
+    }
+
     #[test]
     fn exact_known_keyword_is_exact_and_preserved() {
         let m = resolve(

@@ -603,6 +603,29 @@ pub fn default_known_merchants() -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// Every spelling the merchant rules accept for No Frills (the banner, the
+    /// logo's one word, the franchise banners) displays as one merchant, so the
+    /// chain is not split across payees, store groupings and price histories by
+    /// whichever form its receipt printed. A keyword added to the rule without
+    /// its family alias fails here.
+    #[test]
+    fn every_no_frills_keyword_resolves_to_one_merchant() {
+        let parsed: MerchantRulesToml = toml::from_str(DEFAULT_MERCHANT_RULES_TOML).unwrap();
+        let rule = parsed
+            .rules
+            .iter()
+            .find(|rule| rule.keywords.iter().any(|keyword| keyword == "NO FRILLS"))
+            .expect("a No Frills merchant rule");
+        assert!(rule.keywords.len() > 2, "{:?}", rule.keywords);
+        let known = default_known_merchants();
+        let families = default_merchant_families();
+        for keyword in &rule.keywords {
+            let text = format!("{keyword}\nBANANAS 1.99").to_ascii_uppercase();
+            let resolved = crate::merchant_match::resolve(keyword, &text, &known, &families);
+            assert_eq!(resolved.display(), "NO FRILLS", "{keyword}");
+        }
+    }
+
     /// The migration renamed keys into paths but must not have **lost or
     /// altered** a beancount account — that is what keeps the corpus and the
     /// E2E fixtures meaningful across the format change.
