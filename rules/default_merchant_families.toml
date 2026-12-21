@@ -77,6 +77,20 @@ aliases = ["PHARMASAVE"]
 canonical = "LONGO'S"
 aliases = ["LONGOS"]
 
+# No Frills prints its name three ways: "NO FRILLS" in the header, "nofrills"
+# as one word in the logo and web address, and, at franchised stores, the
+# owner's name with the chain cut to "NO FR" or "NF" ("<OWNER>'S NF <CITY>").
+# The merchant rules already accept all of them as No Frills keywords, but a
+# keyword with no family is its own merchant name, so one chain displayed as
+# three or four merchants, and so did everything keyed to the merchant: the
+# payee, store grouping and per-merchant price history. The aliases are the
+# rule's own keywords; `every_no_frills_keyword_resolves_to_one_merchant`
+# keeps the two lists in step. "NOFRILLS" also reaches a franchise banner the
+# rules do not list, through the logo line every receipt prints.
+[[families]]
+canonical = "NO FRILLS"
+aliases = ["NOFRILLS", "DAVE & ANNETTE'S NO FR", "PETER & SUZI'S NF"]
+
 # The Japan Living slogan can be more legible than the logo; the branch
 # header still supplies the explicit brand.
 [[families]]
