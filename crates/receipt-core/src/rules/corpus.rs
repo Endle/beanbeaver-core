@@ -603,26 +603,52 @@ pub fn default_known_merchants() -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// Every spelling the merchant rules accept for No Frills (the banner, the
-    /// logo's one word, the franchise banners) displays as one merchant, so the
-    /// chain is not split across payees, store groupings and price histories by
-    /// whichever form its receipt printed. A keyword added to the rule without
-    /// its family alias fails here.
+    /// Every spelling the merchant rules accept for one chain displays as one
+    /// merchant, so the chain is not split across payees, store groupings and
+    /// price histories by whichever form its receipt printed: No Frills'
+    /// banner, logo word and franchise banners, Walmart with and without its
+    /// hyphen, Structube with a hyphen or a space. A keyword added to one of
+    /// these rules without its family alias fails here.
+    ///
+    /// A rule can also group different chains under one category (IKEA shares
+    /// Structube's furniture rule); those keywords are listed as `others` and
+    /// must keep their own names.
     #[test]
-    fn every_no_frills_keyword_resolves_to_one_merchant() {
+    fn each_chain_resolves_to_one_merchant_whatever_it_printed() {
+        // (a keyword that finds the rule, the chain's one name, other chains in the rule)
+        let chains: [(&str, &str, &[&str]); 3] = [
+            ("NO FRILLS", "NO FRILLS", &[]),
+            ("WALMART", "WALMART", &[]),
+            ("STRUC-TUBE", "STRUCTUBE", &["IKEA"]),
+        ];
         let parsed: MerchantRulesToml = toml::from_str(DEFAULT_MERCHANT_RULES_TOML).unwrap();
-        let rule = parsed
-            .rules
-            .iter()
-            .find(|rule| rule.keywords.iter().any(|keyword| keyword == "NO FRILLS"))
-            .expect("a No Frills merchant rule");
-        assert!(rule.keywords.len() > 2, "{:?}", rule.keywords);
         let known = default_known_merchants();
         let families = default_merchant_families();
-        for keyword in &rule.keywords {
+        let display = |keyword: &str| {
             let text = format!("{keyword}\nBANANAS 1.99").to_ascii_uppercase();
-            let resolved = crate::merchant_match::resolve(keyword, &text, &known, &families);
-            assert_eq!(resolved.display(), "NO FRILLS", "{keyword}");
+            crate::merchant_match::resolve(keyword, &text, &known, &families)
+                .display()
+                .to_string()
+        };
+        for (finder, name, others) in chains {
+            let rule = parsed
+                .rules
+                .iter()
+                .find(|rule| rule.keywords.iter().any(|keyword| keyword == finder))
+                .unwrap_or_else(|| panic!("a merchant rule with {finder}"));
+            let spellings: Vec<&String> = rule
+                .keywords
+                .iter()
+                .filter(|keyword| !others.contains(&keyword.as_str()))
+                .collect();
+            assert!(spellings.len() >= 2, "{:?}", rule.keywords);
+            for keyword in spellings {
+                assert_eq!(display(keyword), name, "{keyword}");
+            }
+            for other in others {
+                assert!(rule.keywords.iter().any(|keyword| keyword == other));
+                assert_eq!(display(other), *other, "{other}");
+            }
         }
     }
 

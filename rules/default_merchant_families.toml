@@ -84,12 +84,26 @@ aliases = ["LONGOS"]
 # keyword with no family is its own merchant name, so one chain displayed as
 # three or four merchants, and so did everything keyed to the merchant: the
 # payee, store grouping and per-merchant price history. The aliases are the
-# rule's own keywords; `every_no_frills_keyword_resolves_to_one_merchant`
+# rule's own keywords; `each_chain_resolves_to_one_merchant_whatever_it_printed`
 # keeps the two lists in step. "NOFRILLS" also reaches a franchise banner the
 # rules do not list, through the logo line every receipt prints.
 [[families]]
 canonical = "NO FRILLS"
 aliases = ["NOFRILLS", "DAVE & ANNETTE'S NO FR", "PETER & SUZI'S NF"]
+
+# The same split, from a hyphen: the rule accepts the hyphenated "WAL-MART"
+# beside "WALMART", and without a family each displays as itself.
+[[families]]
+canonical = "WALMART"
+aliases = ["WAL-MART"]
+
+# The rule spells Structube with a hyphen or a space; the brand writes one word.
+# The family displays the brand's spelling and takes all three. It shares its
+# merchant rule with IKEA (both furniture), so it names only Structube's
+# spellings, and the test checks that IKEA keeps its own name.
+[[families]]
+canonical = "STRUCTUBE"
+aliases = ["STRUC-TUBE", "STRUC TUBE"]
 
 # The Japan Living slogan can be more legible than the logo; the branch
 # header still supplies the explicit brand.
